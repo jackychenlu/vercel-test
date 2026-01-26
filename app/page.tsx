@@ -52,6 +52,24 @@ export default function Home() {
 
     // 初始檢查 session（只在沒有加載過時才加載）
     const initialCheck = async () => {
+      // 如果已經加載過，不重新加載（依賴 Real-time 更新）
+      if (hasLoadedRef.current) {
+        const { data } = await supabase.auth.getSession()
+        if (!mounted) return
+        const email = data.session?.user.email ?? null
+        setAuthedEmail(email)
+        if (data.session) {
+          setLoading(false)
+          ensureProfile().catch(console.error)
+        } else {
+          router.push('/login')
+          setNotes([])
+          setLoading(false)
+          hasLoadedRef.current = false
+        }
+        return
+      }
+
       const { data } = await supabase.auth.getSession()
       if (!mounted) return
 
@@ -59,19 +77,13 @@ export default function Home() {
       setAuthedEmail(email)
 
       if (data.session) {
-        // 如果已經加載過，不重新加載（依賴 Real-time 更新）
-        if (!hasLoadedRef.current) {
-          setLoading(true)
-          try {
-            await ensureProfile()
-            await loadNotes(true)
-            hasLoadedRef.current = true
-          } finally {
-            setLoading(false)
-          }
-        } else {
-          // 已有數據，只確保 profile 存在（背景執行，不顯示 loading）
-          ensureProfile().catch(console.error)
+        setLoading(true)
+        try {
+          await ensureProfile()
+          await loadNotes(true)
+          hasLoadedRef.current = true
+        } finally {
+          setLoading(false)
         }
       } else {
         router.push('/login')
@@ -85,18 +97,36 @@ export default function Home() {
     initialCheck()
 
     // 監聽 auth 狀態變化（只在真正需要時才重新加載）
+    let isInitialAuthEvent = true
     const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
 
       // 防止重複請求
       if (isLoading) return
 
+      // 忽略初始事件（INITIAL_SESSION），因為 initialCheck 已經處理了
+      if (isInitialAuthEvent) {
+        isInitialAuthEvent = false
+        // 只更新 email，不重新加載
+        if (session) {
+          const email = session.user.email ?? null
+          setAuthedEmail(email)
+        }
+        return
+      }
+
       const email = session?.user.email ?? null
       setAuthedEmail(email)
 
       if (session) {
-        // 只在登入時才重新加載，其他情況（如頁面切換）依賴 Real-time 更新
+        // 只在登入時才重新加載，其他情況（如頁面切換、TOKEN_REFRESHED）不重新加載
         if (event === 'SIGNED_IN') {
+          // 如果已經加載過，不重新加載
+          if (hasLoadedRef.current) {
+            ensureProfile().catch(console.error)
+            return
+          }
+
           isLoading = true
           setLoading(true)
           try {
