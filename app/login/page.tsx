@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getSiteUrl } from '@/lib/utils'
+import { ERROR_MESSAGES } from '@/lib/constants'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -47,10 +49,7 @@ export default function LoginPage() {
     setAuthBusy(true)
     setError(null)
     try {
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL ??
-        (typeof window !== 'undefined' ? window.location.origin : undefined)
-
+      const siteUrl = getSiteUrl()
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -60,7 +59,7 @@ export default function LoginPage() {
       if (error) throw error
       // 注意：signInWithOAuth 會自動導向到 Google，所以這裡不會繼續執行
     } catch (err: any) {
-      setError(err?.message ?? 'Google 登入失敗')
+      setError(err?.message ?? ERROR_MESSAGES.GOOGLE_SIGNIN_FAILED)
       setAuthBusy(false)
     }
   }

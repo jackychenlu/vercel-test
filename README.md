@@ -6,8 +6,8 @@
 
 - ✅ 使用 Next.js 15 App Router 和 Server Actions
 - ✅ Supabase 作為資料庫儲存留言
+- ✅ **Real-time 即時更新**：使用 Supabase Real-time 實現留言的即時同步
 - ✅ 響應式設計，支援手機與電腦瀏覽
-- ✅ 即時顯示留言清單
 - ✅ 支援建立與刪除留言
 
 ## 📋 前置要求
@@ -122,6 +122,26 @@ create trigger on_auth_user_created
 - `notes.user_id` 關聯 `auth.users(id)`
 - 通過 `notes.user_id = profiles.id` 可以 JOIN 獲取 `profiles.email`
 - 觸發器會在用戶註冊時自動創建對應的 profile
+
+#### 2.2.2 啟用 Real-time 功能（即時更新）
+
+為了實現留言的即時更新功能，需要啟用 Supabase Real-time。**setup.sql 腳本已包含此配置**，執行腳本後會自動啟用。
+
+**SQL 配置**（已包含在 setup.sql 中）：
+```sql
+-- 將 notes 表添加到 supabase_realtime publication
+alter publication supabase_realtime add table public.notes;
+```
+
+**或者通過後台啟用**（可選，如果 SQL 已執行則不需要）：
+1. 在 Supabase 後台，進入 **Database** > **Replication**
+2. 找到 `public.notes` 表
+3. 開啟該表的 **Replication** 開關（啟用後會顯示為綠色）
+
+**說明**：
+- Real-time 功能會自動監聽 `notes` 表的變化（INSERT、UPDATE、DELETE）
+- 當有任何變化時，所有連接的客戶端都會自動收到更新
+- 無需手動刷新頁面或輪詢數據
 
 #### 2.3 取得 API 金鑰
 

@@ -10,8 +10,24 @@ create table if not exists public.profiles (
   id uuid references auth.users(id) on delete cascade primary key,
   email text,
   created_at timestamptz default now(),
-  updated_at timestamptz default now()
+  updated_at timestamptz default now(),
+  created_by text default 'manual' -- 'trigger' 表示由觸發器創建，'manual' 表示手動創建
 );
+
+-- ============================================
+-- 1.1 為已存在的 profiles 表添加 created_by 字段（如果不存在）
+-- ============================================
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns 
+    where table_schema = 'public' 
+    and table_name = 'profiles' 
+    and column_name = 'created_by'
+  ) then
+    alter table public.profiles add column created_by text default 'manual';
+  end if;
+end $$;
 
 -- ============================================
 -- 2. 啟用 profiles 表的 RLS
@@ -85,10 +101,14 @@ create policy "Users can delete own notes"
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
-  insert into public.profiles (id, email)
-  values (new.id, new.email)
+  insert into public.profiles (id, email, created_by)
+  values (new.id, new.email, 'trigger')
   on conflict (id) do update
-  set email = excluded.email;
+  set email = excluded.email,
+      created_by = case 
+        when public.profiles.created_by is null then 'trigger'
+        else public.profiles.created_by
+      end;
   return new;
 end;
 $$ language plpgsql security definer;
@@ -105,11 +125,19 @@ create trigger on_auth_user_created
 -- 9. 為現有用戶創建 profile（如果有的話）
 -- ============================================
 -- 如果您的 auth.users 表中已經有用戶，執行此 SQL 為他們創建 profile
-insert into public.profiles (id, email)
-select id, email
+-- 標記為 'migration' 表示這是遷移時創建的
+insert into public.profiles (id, email, created_by)
+select id, email, 'migration'
 from auth.users
 where id not in (select id from public.profiles)
 on conflict (id) do nothing;
+
+-- ============================================
+-- 10. 啟用 Real-time 功能（即時更新）
+-- ============================================
+-- 將 notes 表添加到 supabase_realtime publication
+-- 這樣才能使用 Supabase Real-time 功能監聽表的變化
+alter publication supabase_realtime add table public.notes;
 
 -- ============================================
 -- 完成！
@@ -123,6 +151,15 @@ on conflict (id) do nothing;
 -- - 通過 notes.user_id = profiles.id 可以 JOIN 獲取 profiles.email
 -- 
 -- 注意：
--- - 如果用戶已經存在但沒有 profile，上面的 SQL 會為他們創建
--- - 代碼中也會自動檢查並創建 profile（ensureProfile 函數）
+-- - 如果用戶已經存在但沒有 profile，上面的 SQL 會為他們創建（標記為 'migration'）
+-- - 代碼中也會自動檢查並創建 profile（ensureProfile 函數，標記為 'manual'）
+-- - created_by 字段用於區分創建方式：
+--   * 'trigger': 由觸發器自動創建（新用戶註冊時）
+--   * 'manual': 由代碼手動創建（ensureProfile 函數）
+--   * 'migration': 由遷移 SQL 創建（現有用戶）
+-- 
+-- Real-time 功能：
+-- - 已將 notes 表添加到 supabase_realtime publication
+-- - 現在可以使用 Supabase Real-time 監聽 notes 表的變化（INSERT、UPDATE、DELETE）
+-- - 客戶端代碼會自動收到實時更新，無需手動刷新
 -- ============================================

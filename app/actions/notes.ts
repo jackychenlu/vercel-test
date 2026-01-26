@@ -1,14 +1,8 @@
 'use server'
 
 import { createSupabaseServerClient } from '@/lib/supabase/server'
-
-export interface Note {
-  id: string
-  content: string
-  created_at: string
-  user_id: string | null
-  user_email: string | null
-}
+import { ERROR_MESSAGES } from '@/lib/constants'
+import type { Note } from '@/types'
 
 /**
  * 取得目前使用者的所有留言
@@ -75,7 +69,7 @@ export async function getNotes(): Promise<Note[]> {
     }
 
     // 處理查詢結果，將 profiles 的 email 映射到 user_email
-    return (data || []).map((note: any) => ({
+    return (data || []).map((note: any): Note => ({
       id: note.id,
       content: note.content,
       created_at: note.created_at,
@@ -96,7 +90,7 @@ export async function getNotes(): Promise<Note[]> {
 export async function createNote(content: string): Promise<{ success: boolean; error?: string }> {
   try {
     if (!content || content.trim().length === 0) {
-      return { success: false, error: '留言內容不能為空' }
+      return { success: false, error: ERROR_MESSAGES.EMPTY_CONTENT }
     }
 
     const supabase = await createSupabaseServerClient()
@@ -105,7 +99,7 @@ export async function createNote(content: string): Promise<{ success: boolean; e
     // 獲取當前用戶信息
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-      return { success: false, error: '請先登入' }
+      return { success: false, error: ERROR_MESSAGES.NOT_LOGGED_IN }
     }
 
     const { error } = await supabase
@@ -125,7 +119,7 @@ export async function createNote(content: string): Promise<{ success: boolean; e
     return { success: true }
   } catch (error) {
     console.error('建立留言例外:', error)
-    return { success: false, error: '建立留言時發生錯誤' }
+    return { success: false, error: ERROR_MESSAGES.SAVE_FAILED }
   }
 }
 
@@ -150,7 +144,7 @@ export async function deleteNote(id: string): Promise<{ success: boolean; error?
     return { success: true }
   } catch (error) {
     console.error('刪除留言例外:', error)
-    return { success: false, error: '刪除留言時發生錯誤' }
+    return { success: false, error: ERROR_MESSAGES.DELETE_FAILED }
   }
 }
 
@@ -165,7 +159,7 @@ export async function ensureProfile(): Promise<{ success: boolean; error?: strin
     // 獲取當前用戶信息
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-      return { success: false, error: '請先登入' }
+      return { success: false, error: ERROR_MESSAGES.NOT_LOGGED_IN }
     }
 
     // 檢查 profile 是否存在
@@ -175,7 +169,7 @@ export async function ensureProfile(): Promise<{ success: boolean; error?: strin
       .eq('id', user.id)
       .single()
 
-    // 如果不存在，則創建
+    // 如果不存在，則創建（標記為手動創建）
     if (!existingProfile) {
       const { error } = await supabase
         .from('profiles')
@@ -183,6 +177,7 @@ export async function ensureProfile(): Promise<{ success: boolean; error?: strin
           {
             id: user.id,
             email: user.email || null,
+            created_by: 'manual', // 標記為手動創建，以區分 trigger 創建的
           },
         ])
 
@@ -195,6 +190,6 @@ export async function ensureProfile(): Promise<{ success: boolean; error?: strin
     return { success: true }
   } catch (error) {
     console.error('確保 profile 例外:', error)
-    return { success: false, error: '確保 profile 時發生錯誤' }
+    return { success: false, error: '創建用戶資料時發生錯誤' }
   }
 }

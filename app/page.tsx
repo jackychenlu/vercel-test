@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { getNotes, createNote, deleteNote, ensureProfile, type Note } from './actions/notes'
+import { getNotes, createNote, deleteNote, ensureProfile } from './actions/notes'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { formatDateTime } from '@/lib/utils'
+import { ERROR_MESSAGES, REAL_TIME_CHANNEL } from '@/lib/constants'
+import type { Note } from '@/types'
 
 export default function Home() {
   const router = useRouter()
@@ -16,19 +19,23 @@ export default function Home() {
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
 
   // 載入留言列表
-  const loadNotes = async () => {
+  const loadNotes = useCallback(async (showLoading = true) => {
     try {
-      setLoading(true)
+      if (showLoading) {
+        setLoading(true)
+      }
       const data = await getNotes()
       setNotes(data)
       setError(null)
     } catch (err) {
-      setError('載入留言失敗，請檢查網路連線與 Supabase 設定')
+      setError(ERROR_MESSAGES.NETWORK_ERROR)
       console.error(err)
     } finally {
-      setLoading(false)
+      if (showLoading) {
+        setLoading(false)
+      }
     }
-  }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -39,22 +46,17 @@ export default function Home() {
       return
     }
 
-    const sb = supabase
-
     const checkSession = async () => {
-      const { data } = await sb.auth.getSession()
+      const { data } = await supabase.auth.getSession()
       if (!mounted) return
 
       const email = data.session?.user.email ?? null
       setAuthedEmail(email)
 
-      // 有登入才讀取（配合 RLS）
       if (data.session) {
-        // 確保 profile 存在
         await ensureProfile()
         await loadNotes()
       } else {
-        // 未登入則重定向到登入頁
         router.push('/login')
         setNotes([])
         setLoading(false)
@@ -65,36 +67,32 @@ export default function Home() {
     checkSession()
 
     // 監聽 auth 狀態變化
-    const { data: sub } = sb.auth.onAuthStateChange(async (event, session) => {
+    const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
 
       const email = session?.user.email ?? null
       setAuthedEmail(email)
 
-      // 登入成功時，確保 loading 狀態正確並載入留言
       if (event === 'SIGNED_IN' && session) {
         setLoading(true)
-        // 確保 profile 存在
         await ensureProfile()
         await loadNotes()
         setLoading(false)
       } else if (session) {
-        // 確保 profile 存在
         await ensureProfile()
         await loadNotes()
       } else {
-        // 登出時重定向到登入頁
         router.push('/login')
         setNotes([])
         setLoading(false)
       }
     })
 
-    // 檢查是否從 callback 導回（URL 可能有 code 參數）
+    // 檢查是否從 OAuth callback 導回
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search)
       if (urlParams.has('code')) {
-        // 從 OAuth callback 導回，等待一下讓 cookies 設定完成後再檢查
+        // 等待 cookies 設定完成後再檢查
         setTimeout(() => {
           checkSession()
         }, 500)
@@ -103,9 +101,34 @@ export default function Home() {
 
     return () => {
       mounted = false
-      sub.subscription.unsubscribe()
+      authSub.subscription.unsubscribe()
     }
-  }, [supabase, router])
+  }, [supabase, router, loadNotes])
+
+  // Real-time 訂閱：監聽 notes 表的變化
+  useEffect(() => {
+    if (!supabase) return
+
+    const channel = supabase
+      .channel(REAL_TIME_CHANNEL)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notes',
+        },
+        async () => {
+          // 背景更新，不顯示 loading 狀態
+          await loadNotes(false)
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase, loadNotes])
 
   const handleSignOut = async () => {
     if (!supabase) return
@@ -113,7 +136,7 @@ export default function Home() {
       await supabase.auth.signOut()
       router.push('/login')
     } catch (err: any) {
-      setError(err?.message ?? '登出失敗')
+      setError(err?.message ?? ERROR_MESSAGES.LOGOUT_FAILED)
     }
   }
 
@@ -126,9 +149,9 @@ export default function Home() {
       const result = await createNote(content)
       if (result.success) {
         setContent('')
-        await loadNotes() // 重新載入列表
+        // Real-time 會自動更新，不需要手動重新載入
       } else {
-        setError(result.error || '儲存失敗')
+        setError(result.error || ERROR_MESSAGES.SAVE_FAILED)
       }
     })
   }
@@ -140,24 +163,13 @@ export default function Home() {
     startTransition(async () => {
       const result = await deleteNote(id)
       if (result.success) {
-        await loadNotes() // 重新載入列表
+        // Real-time 會自動更新，不需要手動重新載入
       } else {
-        setError(result.error || '刪除失敗')
+        setError(result.error || ERROR_MESSAGES.DELETE_FAILED)
       }
     })
   }
 
-  // 格式化时间
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return date.toLocaleString('zh-TW', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
 
   return (
     <main className="container">
@@ -222,7 +234,7 @@ export default function Home() {
                       {note.user_email && (
                         <span className="note-author">👤 {note.user_email}</span>
                       )}
-                      <span className="note-date">{formatDate(note.created_at)}</span>
+                      <span className="note-date">{formatDateTime(note.created_at)}</span>
                     </div>
                     <button
                       onClick={() => handleDelete(note.id)}
