@@ -12,71 +12,56 @@ export async function getNotes(): Promise<Note[]> {
     const supabase = await createSupabaseServerClient()
     if (!supabase) return []
 
-    // 使用 JOIN 查詢 notes 和 profiles 表，獲取用戶郵箱
-    // notes.user_id 關聯 profiles.id (即 auth.users.id)
-    // 使用 Supabase PostgREST 語法：通過外鍵關係自動 JOIN
-    const { data, error } = await supabase
+    // 由於 notes.user_id 和 profiles.id 都引用 auth.users.id，
+    // 但沒有直接的外鍵關係，所以使用手動 JOIN 方式
+    // 1. 先查詢所有 notes
+    const { data: notesData, error: notesError } = await supabase
       .from('notes')
-      .select(`
-        id,
-        content,
-        created_at,
-        user_id,
-        profiles!notes_user_id_fkey (
-          email
-        )
-      `)
+      .select('*')
       .order('created_at', { ascending: false })
 
-    if (error) {
-      // 如果外鍵關係查詢失敗，嘗試手動 JOIN
-      console.warn('外鍵 JOIN 查詢失敗，嘗試手動查詢:', error.message)
+    if (notesError) {
+      console.error('取得留言失敗:', notesError)
+      return []
+    }
 
-      const { data: notesData, error: notesError } = await supabase
-        .from('notes')
-        .select('*')
-        .order('created_at', { ascending: false })
+    if (!notesData || notesData.length === 0) return []
 
-      if (notesError) {
-        console.error('取得留言失敗:', notesError)
-        return []
-      }
+    // 2. 收集所有唯一的 user_id
+    const userIds = [...new Set(notesData.map((note) => note.user_id).filter(Boolean))] as string[]
 
-      if (!notesData || notesData.length === 0) return []
-
-      // 收集所有唯一的 user_id
-      const userIds = [...new Set(notesData.map((note) => note.user_id).filter(Boolean))] as string[]
-
-      // 批量查詢 profiles 獲取用戶郵箱
-      const { data: profilesData } = await supabase
-        .from('profiles')
-        .select('id, email')
-        .in('id', userIds)
-
-      // 創建 user_id 到 email 的映射
-      const emailMap = new Map<string, string | null>()
-      if (profilesData) {
-        profilesData.forEach((profile: any) => {
-          emailMap.set(profile.id, profile.email)
-        })
-      }
-
-      // 為每條留言添加用戶郵箱
-      return notesData.map((note) => ({
-        ...note,
-        user_email: note.user_id ? emailMap.get(note.user_id) || null : null,
+    if (userIds.length === 0) {
+      // 如果沒有有效的 user_id，直接返回 notes（沒有 user_email）
+      return notesData.map((note): Note => ({
+        id: note.id,
+        content: note.content,
+        created_at: note.created_at,
+        user_id: note.user_id,
+        user_email: null,
       }))
     }
 
-    // 處理查詢結果，將 profiles 的 email 映射到 user_email
-    return (data || []).map((note: any): Note => ({
+    // 3. 批量查詢 profiles 獲取用戶郵箱
+    const { data: profilesData } = await supabase
+      .from('profiles')
+      .select('id, email')
+      .in('id', userIds)
+
+    // 4. 創建 user_id 到 email 的映射
+    const emailMap = new Map<string, string | null>()
+    if (profilesData) {
+      profilesData.forEach((profile: any) => {
+        emailMap.set(profile.id, profile.email)
+      })
+    }
+
+    // 5. 為每條留言添加用戶郵箱
+    return notesData.map((note): Note => ({
       id: note.id,
       content: note.content,
       created_at: note.created_at,
       user_id: note.user_id,
-      user_email: Array.isArray(note.profiles) && note.profiles.length > 0
-        ? note.profiles[0].email
-        : (note.profiles?.email || null),
+      user_email: note.user_id ? emailMap.get(note.user_id) || null : null,
     }))
   } catch (error) {
     console.error('取得留言例外:', error)
