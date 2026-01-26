@@ -11,7 +11,6 @@ export default function Home() {
   const [isPending, startTransition] = useTransition()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [email, setEmail] = useState('')
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
   const [authBusy, setAuthBusy] = useState(false)
 
@@ -63,10 +62,10 @@ export default function Home() {
     // 監聽 auth 狀態變化
     const { data: sub } = sb.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
-      
+
       const email = session?.user.email ?? null
       setAuthedEmail(email)
-      
+
       // 登入成功時，確保 loading 狀態正確並載入留言
       if (event === 'SIGNED_IN' && session) {
         setLoading(true)
@@ -96,40 +95,6 @@ export default function Home() {
       sub.subscription.unsubscribe()
     }
   }, [supabase])
-
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-
-    const trimmed = email.trim()
-    if (!trimmed) return
-
-    if (!supabase) {
-      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
-      return
-    }
-
-    setAuthBusy(true)
-    try {
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL ??
-        (typeof window !== 'undefined' ? window.location.origin : undefined)
-
-      const { error } = await supabase.auth.signInWithOtp({
-        email: trimmed,
-        options: {
-          // 若你在 Supabase Auth 設定了 Site URL/Redirect URL，這邊可省略
-          emailRedirectTo: siteUrl ? `${siteUrl}/auth/callback` : undefined,
-        },
-      })
-      if (error) throw error
-      setError('✅ 已寄出登入連結到你的信箱（可能在垃圾信）')
-    } catch (err: any) {
-      setError(err?.message ?? '寄送登入郵件失敗')
-    } finally {
-      setAuthBusy(false)
-    }
-  }
 
   const handleGoogleSignIn = async () => {
     if (!supabase) {
@@ -229,7 +194,6 @@ export default function Home() {
             </div>
           ) : (
             <div className="auth-options">
-              {/* Google 登入（推薦） */}
               <button
                 onClick={handleGoogleSignIn}
                 className="button google-button"
@@ -237,27 +201,6 @@ export default function Home() {
               >
                 {authBusy ? '處理中...' : '🔵 使用 Google 登入'}
               </button>
-
-              {/* 分隔線 */}
-              <div className="auth-divider">
-                <span>或</span>
-              </div>
-
-              {/* Email OTP 登入（備選） */}
-              <form onSubmit={handleSendOtp} className="auth-row">
-                <input
-                  className="input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="輸入 Email 以接收登入連結"
-                  type="email"
-                  autoComplete="email"
-                  disabled={authBusy || !supabase}
-                />
-                <button className="button" disabled={authBusy || !email.trim()}>
-                  {authBusy ? '寄送中...' : '📩 寄送登入連結'}
-                </button>
-              </form>
             </div>
           )}
         </div>
@@ -390,38 +333,6 @@ export default function Home() {
           background: #f9f9f9;
           border-color: #4285f4;
           box-shadow: 0 2px 8px rgba(66, 133, 244, 0.2);
-        }
-
-        .auth-divider {
-          display: flex;
-          align-items: center;
-          text-align: center;
-          color: #999;
-          font-size: 0.875rem;
-        }
-
-        .auth-divider::before,
-        .auth-divider::after {
-          content: '';
-          flex: 1;
-          border-bottom: 1px solid #e0e0e0;
-        }
-
-        .auth-divider span {
-          padding: 0 1rem;
-        }
-
-        .input {
-          width: 100%;
-          padding: 0.875rem 1rem;
-          border: 2px solid #e0e0e0;
-          border-radius: 8px;
-          font-size: 1rem;
-        }
-
-        .input:focus {
-          outline: none;
-          border-color: #667eea;
         }
 
         .hint {

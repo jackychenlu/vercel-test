@@ -76,12 +76,13 @@ npm run dev
 
 ### 本機驗證
 
-1. ✅ 先用 Email 收到登入連結完成登入
-2. ✅ 在輸入框中輸入一段文字
-3. ✅ 點擊「儲存留言」按鈕
-4. ✅ 檢查留言是否出現在清單中
-5. ✅ 重新整理頁面，確認資料持久化
-6. ✅ 在 Supabase 後台的 **Table Editor** 查看 `notes` 表，確認資料已寫入（user_id 會是你的 uid）
+1. ✅ 點擊「🔵 使用 Google 登入」按鈕
+2. ✅ 完成 Google 授權後，應該會看到「已登入：[你的 email]」
+3. ✅ 在輸入框中輸入一段文字
+4. ✅ 點擊「儲存留言」按鈕
+5. ✅ 檢查留言是否出現在清單中
+6. ✅ 重新整理頁面，確認資料持久化
+7. ✅ 在 Supabase 後台的 **Table Editor** 查看 `notes` 表，確認資料已寫入（user_id 會是你的 uid）
 
 ### 部署到 Vercel
 
@@ -186,12 +187,12 @@ using (user_id = auth.uid());
 
 **注意**：
 - 如果你只填根目錄（例如 `https://xxx.vercel.app`），Supabase 會優先使用 Site URL，導致驗證信回跳到根目錄而不是 `/auth/callback`
-- 程式碼中的 `emailRedirectTo` 會自動指向 `/auth/callback`，但前提是 **Redirect URLs 必須包含該路徑**
+- 程式碼中的 `redirectTo` 會自動指向 `/auth/callback`，但前提是 **Redirect URLs 必須包含該路徑**
 - 建議在 Vercel 環境變數設定 `NEXT_PUBLIC_SITE_URL=https://你的專案.vercel.app`，確保回跳網址正確
 
-### 3) Google OAuth 設定（**推薦：一鍵登入，免收驗證信**）
+### 3) Google OAuth 設定（**必須完成：本專案只支援 Google 登入**）
 
-本專案支援 Google OAuth 登入，設定步驟：
+本專案**只支援 Google OAuth 登入**，設定步驟：
 
 #### 3.1 在 Google Cloud Console 建立 OAuth 憑證
 
@@ -224,11 +225,12 @@ using (user_id = auth.uid());
 - [ ] Supabase 後台的 Google Provider 已啟用（開關是 ON）
 - [ ] Client ID 和 Client Secret 已正確填入並儲存
 
-完成後，使用者就可以點擊「🔵 使用 Google 登入」按鈕，一鍵完成登入，不需要收驗證信！
+完成後，使用者就可以點擊「🔵 使用 Google 登入」按鈕，一鍵完成登入！
 
 **注意**：
-- 如果 Google OAuth 設定失敗，使用者仍可使用 Email OTP 登入（備選方案）
-- 如果設定完成後仍出現錯誤，請確認 Google Cloud Console 的「已授權的重新導向 URI」是否正確
+- 如果 Google OAuth 設定失敗，會出現 `"Unsupported provider: provider is not enabled"` 錯誤
+- 請確認 Google Provider 在 Supabase 後台已啟用（開關是 ON）
+- 確認 Google Cloud Console 的「已授權的重新導向 URI」是否正確
 
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
