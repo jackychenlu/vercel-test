@@ -18,7 +18,6 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null)
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
 
-  // 載入留言列表
   const loadNotes = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) {
@@ -29,7 +28,6 @@ export default function Home() {
       setError(null)
     } catch (err) {
       setError(ERROR_MESSAGES.NETWORK_ERROR)
-      console.error(err)
     } finally {
       if (showLoading) {
         setLoading(false)
@@ -37,7 +35,6 @@ export default function Home() {
     }
   }, [])
 
-  // 使用 useRef 跟踪是否已加载，避免页面切换时重复请求
   const hasLoadedRef = useRef(false)
 
   useEffect(() => {
@@ -50,26 +47,8 @@ export default function Home() {
       return
     }
 
-    // 初始檢查 session（只在沒有加載過時才加載）
+    // 初始檢查 session
     const initialCheck = async () => {
-      // 如果已經加載過，不重新加載（依賴 Real-time 更新）
-      if (hasLoadedRef.current) {
-        const { data } = await supabase.auth.getSession()
-        if (!mounted) return
-        const email = data.session?.user.email ?? null
-        setAuthedEmail(email)
-        if (data.session) {
-          setLoading(false)
-          ensureProfile().catch(console.error)
-        } else {
-          router.push('/login')
-          setNotes([])
-          setLoading(false)
-          hasLoadedRef.current = false
-        }
-        return
-      }
-
       const { data } = await supabase.auth.getSession()
       if (!mounted) return
 
@@ -77,6 +56,16 @@ export default function Home() {
       setAuthedEmail(email)
 
       if (data.session) {
+        // 如果已經加載過，不重新加載（依賴 Real-time 更新）
+        if (hasLoadedRef.current) {
+          setLoading(false)
+          ensureProfile().catch(() => {
+            // 靜默處理錯誤，避免影響用戶體驗
+          })
+          return
+        }
+
+        // 首次加載
         setLoading(true)
         try {
           await ensureProfile()
@@ -93,24 +82,18 @@ export default function Home() {
       }
     }
 
-    // 執行初始檢查
     initialCheck()
 
-    // 監聽 auth 狀態變化（只在真正需要時才重新加載）
     let isInitialAuthEvent = true
     const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
 
-      // 防止重複請求
       if (isLoading) return
 
-      // 忽略初始事件（INITIAL_SESSION），因為 initialCheck 已經處理了
       if (isInitialAuthEvent) {
         isInitialAuthEvent = false
-        // 只更新 email，不重新加載
         if (session) {
-          const email = session.user.email ?? null
-          setAuthedEmail(email)
+          setAuthedEmail(session.user.email ?? null)
         }
         return
       }
@@ -119,11 +102,11 @@ export default function Home() {
       setAuthedEmail(email)
 
       if (session) {
-        // 只在登入時才重新加載，其他情況（如頁面切換、TOKEN_REFRESHED）不重新加載
         if (event === 'SIGNED_IN') {
-          // 如果已經加載過，不重新加載
           if (hasLoadedRef.current) {
-            ensureProfile().catch(console.error)
+            ensureProfile().catch(() => {
+              // 靜默處理錯誤
+            })
             return
           }
 
@@ -138,9 +121,7 @@ export default function Home() {
             isLoading = false
           }
         }
-        // 其他事件（如 TOKEN_REFRESHED）不重新加載，依賴 Real-time
       } else {
-        // 登出時重定向到登入頁
         router.push('/login')
         setNotes([])
         setLoading(false)
@@ -155,48 +136,33 @@ export default function Home() {
     }
   }, [supabase, router, loadNotes])
 
-  // Real-time 訂閱：監聽 notes 表的變化（只在用戶登入後建立）
   useEffect(() => {
     if (!supabase || !authedEmail) return
-
-    console.log('🔔 建立 Real-time 訂閱...')
 
     const channel = supabase
       .channel(REAL_TIME_CHANNEL, {
         config: {
-          broadcast: { self: true }, // 允許接收自己發送的事件
+          broadcast: { self: true },
         },
       })
       .on(
         'postgres_changes',
         {
-          event: '*', // INSERT, UPDATE, DELETE
+          event: '*',
           schema: 'public',
           table: 'notes',
         },
-        async (payload) => {
-          console.log('📨 Real-time 收到更新:', payload.eventType, payload)
-          // 背景更新，不顯示 loading 狀態
-          // Real-time 會自動推送變化，這裡只需要更新本地狀態
+        async () => {
           await loadNotes(false)
         }
       )
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          console.log('✅ Real-time 訂閱成功，現在可以接收即時更新')
-        } else if (status === 'CHANNEL_ERROR') {
-          console.error('❌ Real-time 訂閱失敗:', status)
-        } else if (status === 'TIMED_OUT') {
-          console.warn('⚠️ Real-time 訂閱超時')
-        } else if (status === 'CLOSED') {
-          console.log('🔴 Real-time 訂閱已關閉')
-        } else {
-          console.log('ℹ️ Real-time 訂閱狀態:', status)
+        if (status === 'CHANNEL_ERROR') {
+          console.error('Real-time subscription error:', status)
         }
       })
 
     return () => {
-      console.log('🔌 取消 Real-time 訂閱')
       supabase.removeChannel(channel)
     }
   }, [supabase, authedEmail, loadNotes])
@@ -211,7 +177,6 @@ export default function Home() {
     }
   }
 
-  // 儲存留言
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!content.trim()) return
@@ -220,22 +185,18 @@ export default function Home() {
       const result = await createNote(content)
       if (result.success) {
         setContent('')
-        // Real-time 會自動更新，不需要手動重新載入
       } else {
         setError(result.error || ERROR_MESSAGES.SAVE_FAILED)
       }
     })
   }
 
-  // 刪除留言
   const handleDelete = async (id: string) => {
     if (!confirm('確定要刪除這則留言嗎？')) return
 
     startTransition(async () => {
       const result = await deleteNote(id)
-      if (result.success) {
-        // Real-time 會自動更新，不需要手動重新載入
-      } else {
+      if (!result.success) {
         setError(result.error || ERROR_MESSAGES.DELETE_FAILED)
       }
     })
@@ -260,7 +221,6 @@ export default function Home() {
           <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
         </div>
 
-        {/* 輸入表單 */}
         <form onSubmit={handleSubmit} className="form">
           <textarea
             value={content}
@@ -279,14 +239,12 @@ export default function Home() {
           </button>
         </form>
 
-        {/* 錯誤提示 */}
         {error && (
           <div className="error-message">
             ⚠️ {error}
           </div>
         )}
 
-        {/* 留言列表 */}
         <div className="notes-section">
           <h2>我的留言 ({notes.length})</h2>
           {loading ? (

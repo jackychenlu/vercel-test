@@ -4,24 +4,18 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { ERROR_MESSAGES } from '@/lib/constants'
 import type { Note } from '@/types'
 
-/**
- * 取得目前使用者的所有留言
- */
 export async function getNotes(): Promise<Note[]> {
   try {
     const supabase = await createSupabaseServerClient()
     if (!supabase) return []
 
-    // 由於 notes.user_id 和 profiles.id 都引用 auth.users.id，
-    // 但沒有直接的外鍵關係，所以使用手動 JOIN 方式
-    // 1. 先查詢所有 notes
+    // 手動 JOIN：先查詢 notes，再批量查詢 profiles
     const { data: notesData, error: notesError } = await supabase
       .from('notes')
       .select('*')
       .order('created_at', { ascending: false })
 
     if (notesError) {
-      console.error('取得留言失敗:', notesError)
       return []
     }
 
@@ -63,15 +57,11 @@ export async function getNotes(): Promise<Note[]> {
       user_id: note.user_id,
       user_email: note.user_id ? emailMap.get(note.user_id) || null : null,
     }))
-  } catch (error) {
-    console.error('取得留言例外:', error)
+  } catch {
     return []
   }
 }
 
-/**
- * 建立新留言
- */
 export async function createNote(content: string): Promise<{ success: boolean; error?: string }> {
   try {
     if (!content || content.trim().length === 0) {
@@ -97,24 +87,19 @@ export async function createNote(content: string): Promise<{ success: boolean; e
       ])
 
     if (error) {
-      console.error('建立留言失敗:', error)
       return { success: false, error: error.message }
     }
 
     return { success: true }
-  } catch (error) {
-    console.error('建立留言例外:', error)
+  } catch {
     return { success: false, error: ERROR_MESSAGES.SAVE_FAILED }
   }
 }
 
-/**
- * 刪除留言
- */
 export async function deleteNote(id: string): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = await createSupabaseServerClient()
-    if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
+    if (!supabase) return { success: false, error: ERROR_MESSAGES.SUPABASE_NOT_CONFIGURED }
 
     const { error } = await supabase
       .from('notes')
@@ -122,39 +107,31 @@ export async function deleteNote(id: string): Promise<{ success: boolean; error?
       .eq('id', id)
 
     if (error) {
-      console.error('刪除留言失敗:', error)
       return { success: false, error: error.message }
     }
 
     return { success: true }
-  } catch (error) {
-    console.error('刪除留言例外:', error)
+  } catch {
     return { success: false, error: ERROR_MESSAGES.DELETE_FAILED }
   }
 }
 
-/**
- * 確保用戶 profile 存在（如果不存在則創建）
- */
 export async function ensureProfile(): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = await createSupabaseServerClient()
-    if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
+    if (!supabase) return { success: false, error: ERROR_MESSAGES.SUPABASE_NOT_CONFIGURED }
 
-    // 獲取當前用戶信息
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       return { success: false, error: ERROR_MESSAGES.NOT_LOGGED_IN }
     }
 
-    // 檢查 profile 是否存在
     const { data: existingProfile } = await supabase
       .from('profiles')
       .select('id')
       .eq('id', user.id)
       .single()
 
-    // 如果不存在，則創建（標記為手動創建）
     if (!existingProfile) {
       const { error } = await supabase
         .from('profiles')
@@ -162,19 +139,17 @@ export async function ensureProfile(): Promise<{ success: boolean; error?: strin
           {
             id: user.id,
             email: user.email || null,
-            created_by: 'manual', // 標記為手動創建，以區分 trigger 創建的
+            created_by: 'manual',
           },
         ])
 
       if (error) {
-        console.error('創建 profile 失敗:', error)
         return { success: false, error: error.message }
       }
     }
 
     return { success: true }
-  } catch (error) {
-    console.error('確保 profile 例外:', error)
+  } catch {
     return { success: false, error: '創建用戶資料時發生錯誤' }
   }
 }

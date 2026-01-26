@@ -14,11 +14,10 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!supabase) {
-      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
+      setError(ERROR_MESSAGES.SUPABASE_NOT_CONFIGURED)
       return
     }
 
-    // 檢查是否已登入，如果已登入則重定向到首頁
     const checkSession = async () => {
       const { data } = await supabase.auth.getSession()
       if (data.session) {
@@ -28,7 +27,6 @@ export default function LoginPage() {
 
     checkSession()
 
-    // 監聽 auth 狀態變化
     const { data: sub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session) {
         router.push('/')
@@ -42,7 +40,7 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     if (!supabase) {
-      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
+      setError(ERROR_MESSAGES.SUPABASE_NOT_CONFIGURED)
       return
     }
 
