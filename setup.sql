@@ -102,6 +102,16 @@ create trigger on_auth_user_created
   for each row execute procedure public.handle_new_user();
 
 -- ============================================
+-- 9. 為現有用戶創建 profile（如果有的話）
+-- ============================================
+-- 如果您的 auth.users 表中已經有用戶，執行此 SQL 為他們創建 profile
+insert into public.profiles (id, email)
+select id, email
+from auth.users
+where id not in (select id from public.profiles)
+on conflict (id) do nothing;
+
+-- ============================================
 -- 完成！
 -- ============================================
 -- 現在當用戶通過第三方登入（如 Google）註冊時，
@@ -111,4 +121,8 @@ create trigger on_auth_user_created
 -- - profiles.id = auth.users.id（主鍵）
 -- - notes.user_id = auth.users.id
 -- - 通過 notes.user_id = profiles.id 可以 JOIN 獲取 profiles.email
+-- 
+-- 注意：
+-- - 如果用戶已經存在但沒有 profile，上面的 SQL 會為他們創建
+-- - 代碼中也會自動檢查並創建 profile（ensureProfile 函數）
 -- ============================================

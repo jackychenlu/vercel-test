@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { getNotes, createNote, deleteNote, type Note } from './actions/notes'
+import { getNotes, createNote, deleteNote, ensureProfile, type Note } from './actions/notes'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 
 export default function Home() {
@@ -50,6 +50,8 @@ export default function Home() {
 
       // 有登入才讀取（配合 RLS）
       if (data.session) {
+        // 確保 profile 存在
+        await ensureProfile()
         await loadNotes()
       } else {
         // 未登入則重定向到登入頁
@@ -72,9 +74,13 @@ export default function Home() {
       // 登入成功時，確保 loading 狀態正確並載入留言
       if (event === 'SIGNED_IN' && session) {
         setLoading(true)
+        // 確保 profile 存在
+        await ensureProfile()
         await loadNotes()
         setLoading(false)
       } else if (session) {
+        // 確保 profile 存在
+        await ensureProfile()
         await loadNotes()
       } else {
         // 登出時重定向到登入頁

@@ -153,3 +153,48 @@ export async function deleteNote(id: string): Promise<{ success: boolean; error?
     return { success: false, error: '刪除留言時發生錯誤' }
   }
 }
+
+/**
+ * 確保用戶 profile 存在（如果不存在則創建）
+ */
+export async function ensureProfile(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createSupabaseServerClient()
+    if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
+
+    // 獲取當前用戶信息
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, error: '請先登入' }
+    }
+
+    // 檢查 profile 是否存在
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('id', user.id)
+      .single()
+
+    // 如果不存在，則創建
+    if (!existingProfile) {
+      const { error } = await supabase
+        .from('profiles')
+        .insert([
+          {
+            id: user.id,
+            email: user.email || null,
+          },
+        ])
+
+      if (error) {
+        console.error('創建 profile 失敗:', error)
+        return { success: false, error: error.message }
+      }
+    }
+
+    return { success: true }
+  } catch (error) {
+    console.error('確保 profile 例外:', error)
+    return { success: false, error: '確保 profile 時發生錯誤' }
+  }
+}
