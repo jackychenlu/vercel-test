@@ -81,7 +81,7 @@ export default function Home() {
     if (!trimmed) return
 
     if (!supabase) {
-      setError('未配置 Supabase 环境变量：请建立 .env.local 并填入 URL / Anon Key')
+      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
       return
     }
 

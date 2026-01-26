@@ -1,40 +1,40 @@
-# 💭 个人私密心情留言板
+# 💭 個人私密心情留言板
 
-一个使用 **Next.js 15** + **Supabase** + **Vercel** 构建的全栈留言板应用。
+一個使用 **Next.js 15** + **Supabase** + **Vercel** 建置的全端留言板應用。
 
-## 🚀 功能特点
+## 🚀 功能特點
 
 - ✅ 使用 Next.js 15 App Router 和 Server Actions
-- ✅ Supabase 作为数据库存储留言
-- ✅ 响应式设计，支持手机和电脑访问
-- ✅ 实时显示留言列表
-- ✅ 支持创建和删除留言
+- ✅ Supabase 作為資料庫儲存留言
+- ✅ 響應式設計，支援手機與電腦瀏覽
+- ✅ 即時顯示留言清單
+- ✅ 支援建立與刪除留言
 
 ## 📋 前置要求
 
-1. **Node.js** 18+ 已安装
-2. **Supabase** 账号（免费）
-3. **Vercel** 账号（免费，用于部署）
+1. **Node.js** 18+ 已安裝
+2. **Supabase** 帳號（免費）
+3. **Vercel** 帳號（免費，用於部署）
 
-## 🛠️ 本地开发设置
+## 🛠️ 本機開發設定
 
-### 1. 安装依赖
+### 1. 安裝依賴
 
 ```bash
 npm install
 ```
 
-### 2. 配置 Supabase
+### 2. 設定 Supabase
 
-#### 2.1 创建 Supabase 项目
+#### 2.1 建立 Supabase 專案
 
-1. 访问 [Supabase](https://supabase.com) 并注册/登录
-2. 创建新项目
-3. 等待项目初始化完成（约 2 分钟）
+1. 造訪 [Supabase](https://supabase.com) 並註冊／登入
+2. 建立新專案
+3. 等待專案初始化完成（約 2 分鐘）
 
-#### 2.2 创建数据表
+#### 2.2 建立資料表
 
-在 Supabase 后台的 **SQL Editor** 中执行以下 SQL：
+在 Supabase 後台的 **SQL Editor** 執行以下 SQL：
 
 ```sql
 create table notes (
@@ -45,50 +45,50 @@ create table notes (
 );
 ```
 
-#### 2.3 获取 API 密钥
+#### 2.3 取得 API 金鑰
 
-1. 在 Supabase 后台，进入 **Settings** > **API**
-2. 复制以下两个值：
+1. 在 Supabase 後台，進入 **Settings** > **API**
+2. 複製以下兩個值：
    - **Project URL** (例如：`https://xxxxx.supabase.co`)
-   - **anon/public key** (一长串字符串)
+   - **anon/public key** (一長串字串)
 
-### 3. 配置环境变量
+### 3. 設定環境變數
 
-在项目根目录创建 `.env.local` 文件：
+在專案根目錄建立 `.env.local` 檔案：
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=你的Supabase项目URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY=你的Supabase匿名密钥
+NEXT_PUBLIC_SUPABASE_URL=你的 Supabase 專案 URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY=你的 Supabase Anon Key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-**重要**：请将上面的值替换为你从 Supabase 获取的实际值。
+**重要**：請把上面的值替換成你在 Supabase 取得的實際值。
 
-### 4. 启动开发服务器
+### 4. 啟動開發伺服器
 
 ```bash
 npm run dev
 ```
 
-打开浏览器访问 [http://localhost:3000](http://localhost:3000)
+開啟瀏覽器造訪 [http://localhost:3000](http://localhost:3000)
 
-## 🧪 验证流程
+## 🧪 驗證流程
 
-### 本地验证
+### 本機驗證
 
-1. ✅ 先用 Email 收到登入连结完成登入
-2. ✅ 在输入框中输入一段文字
-3. ✅ 点击「保存留言」按钮
-4. ✅ 检查留言是否出现在列表中
-5. ✅ 刷新页面，确认数据持久化
-6. ✅ 在 Supabase 后台的 **Table Editor** 中查看 `notes` 表，确认数据已写入（user_id 会是你的 uid）
+1. ✅ 先用 Email 收到登入連結完成登入
+2. ✅ 在輸入框中輸入一段文字
+3. ✅ 點擊「儲存留言」按鈕
+4. ✅ 檢查留言是否出現在清單中
+5. ✅ 重新整理頁面，確認資料持久化
+6. ✅ 在 Supabase 後台的 **Table Editor** 查看 `notes` 表，確認資料已寫入（user_id 會是你的 uid）
 
 ### 部署到 Vercel
 
 #### 1. 准备代码
 
 ```bash
-# 确保代码已提交到 Git
+# 確保程式碼已提交到 Git
 git init
 git add .
 git commit -m "Initial commit"
@@ -96,33 +96,33 @@ git commit -m "Initial commit"
 
 #### 2. 推送到 GitHub
 
-1. 在 GitHub 创建新仓库
-2. 将代码推送到 GitHub：
+1. 在 GitHub 建立新倉庫
+2. 將程式碼推送到 GitHub：
 
 ```bash
-git remote add origin 你的GitHub仓库地址
+git remote add origin 你的 GitHub 倉庫位址
 git push -u origin main
 ```
 
 #### 3. 部署到 Vercel
 
-1. 访问 [Vercel](https://vercel.com) 并登录（可使用 GitHub 账号）
-2. 点击 **Add New Project**
-3. 导入你的 GitHub 仓库
+1. 造訪 [Vercel](https://vercel.com) 並登入（可使用 GitHub 帳號）
+2. 點擊 **Add New Project**
+3. 匯入你的 GitHub 倉庫
 4. **关键步骤**：在 **Environment Variables** 部分添加：
    - `NEXT_PUBLIC_SUPABASE_URL` = 你的 Supabase URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = 你的 Supabase Anon Key
-5. 点击 **Deploy**
+5. 點擊 **Deploy**
 
-#### 4. 最终验证
+#### 4. 最終驗證
 
 1. ✅ 打开 Vercel 提供的 `.vercel.app` 网址
-2. ✅ 在电脑上输入一条留言
-3. ✅ 用手机打开同一个网址，输入另一条留言
-4. ✅ 在电脑上刷新页面，确认两条留言都能看到
-5. ✅ 这证明你的后端逻辑和云端数据库已完美接轨！
+2. ✅ 在電腦上輸入一則留言
+3. ✅ 用手機打開同一個網址，輸入另一則留言
+4. ✅ 在電腦上重新整理頁面，確認兩則留言都能看到
+5. ✅ 這證明你的後端邏輯與雲端資料庫已完美接軌！
 
-## 📁 项目结构
+## 📁 專案結構
 
 ```
 .
@@ -133,8 +133,8 @@ git push -u origin main
 │   ├── layout.tsx             # 根布局
 │   └── page.tsx               # 主页面（前端 UI）
 ├── lib/
-│   └── supabase.ts            # Supabase 客户端配置
-├── .env.local                 # 环境变量（本地，不提交到 Git）
+│   └── supabase.ts            # Supabase 用戶端設定
+├── .env.local                 # 環境變數（本機，不提交到 Git）
 ├── .gitignore
 ├── next.config.js
 ├── package.json
@@ -142,11 +142,11 @@ git push -u origin main
 └── README.md
 ```
 
-## 🔒 安全说明
+## 🔒 安全說明
 
-### 1) 启用 RLS（强烈建议）
+### 1) 啟用 RLS（強烈建議）
 
-在 Supabase 的 SQL Editor 执行：
+在 Supabase 的 SQL Editor 執行：
 
 ```sql
 alter table public.notes enable row level security;
@@ -181,23 +181,23 @@ using (user_id = auth.uid());
 
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
-## 🎯 下一步扩展
+## 🎯 下一步擴充
 
-- [ ] 添加用户认证（Google OAuth）
+- [ ] 加入使用者驗證（Google OAuth）
 - [ ] 启用 Row Level Security (RLS)
-- [ ] 添加编辑留言功能
+- [ ] 加入編輯留言功能
 - [ ] 添加留言分类/标签
-- [ ] 添加搜索功能
+- [ ] 加入搜尋功能
 - [ ] 添加暗色模式
 
-## 📝 技术栈
+## 📝 技術棧
 
-- **前端框架**: Next.js 15 (App Router)
+- **前端框架**：Next.js 15 (App Router)
 - **UI**: React 19
-- **后端**: Next.js Server Actions
-- **数据库**: Supabase (PostgreSQL)
-- **部署**: Vercel
-- **语言**: TypeScript
+- **後端**：Next.js Server Actions
+- **資料庫**：Supabase (PostgreSQL)
+- **部署**：Vercel
+- **語言**：TypeScript
 
 ## 📄 许可证
 
