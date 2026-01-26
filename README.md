@@ -170,23 +170,24 @@ to authenticated
 using (user_id = auth.uid());
 ```
 
-### 2) Auth 設定提醒
+### 2) Auth 設定提醒（**重要：避免 `requested path is invalid` 錯誤**）
 
-- 在 Supabase 後台 **Authentication > URL Configuration**：
-  - **Site URL**：請填你「主要使用的網址」（上線後建議填 Vercel 網址）
-  - **Redirect URLs**：請把 **本機** 與 **Vercel** 都加進去，例如：
-    - `http://localhost:3000`
-    - `https://你的專案.vercel.app`
-- 若你發現驗證信一直導回 local，幾乎都是 **Site URL / Redirect URLs** 沒改到上線網址造成的（也可搭配 `.env.local` 的 `NEXT_PUBLIC_SITE_URL` 控制回跳）。
+在 Supabase 後台 **Authentication > URL Configuration**：
 
-本專案使用 Email OTP（魔法連結）登入，回跳路徑是：
+#### Site URL（主要網址）
+- **本機開發**：`http://localhost:3000`
+- **上線後（Vercel）**：`https://你的專案.vercel.app`（**只填根目錄，不要加 `/auth/callback`**）
 
-- `/auth/callback`
-
-請務必把以下也加入 Supabase 的 **Redirect URLs**（至少把你的 Vercel 網域加進去）：
+#### Redirect URLs（允許的回跳網址清單）
+**必須明確加入 `/auth/callback` 路徑**，否則會出現 `{"error":"requested path is invalid"}`：
 
 - `http://localhost:3000/auth/callback`
 - `https://你的專案.vercel.app/auth/callback`
+
+**注意**：
+- 如果你只填根目錄（例如 `https://xxx.vercel.app`），Supabase 會優先使用 Site URL，導致驗證信回跳到根目錄而不是 `/auth/callback`
+- 程式碼中的 `emailRedirectTo` 會自動指向 `/auth/callback`，但前提是 **Redirect URLs 必須包含該路徑**
+- 建議在 Vercel 環境變數設定 `NEXT_PUBLIC_SITE_URL=https://你的專案.vercel.app`，確保回跳網址正確
 
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
