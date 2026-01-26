@@ -155,20 +155,27 @@ export default function Home() {
     }
   }, [supabase, router, loadNotes])
 
-  // Real-time 訂閱：監聽 notes 表的變化
+  // Real-time 訂閱：監聽 notes 表的變化（只在用戶登入後建立）
   useEffect(() => {
-    if (!supabase) return
+    if (!supabase || !authedEmail) return
+
+    console.log('🔔 建立 Real-time 訂閱...')
 
     const channel = supabase
-      .channel(REAL_TIME_CHANNEL)
+      .channel(REAL_TIME_CHANNEL, {
+        config: {
+          broadcast: { self: true }, // 允許接收自己發送的事件
+        },
+      })
       .on(
         'postgres_changes',
         {
-          event: '*',
+          event: '*', // INSERT, UPDATE, DELETE
           schema: 'public',
           table: 'notes',
         },
         async (payload) => {
+          console.log('📨 Real-time 收到更新:', payload.eventType, payload)
           // 背景更新，不顯示 loading 狀態
           // Real-time 會自動推送變化，這裡只需要更新本地狀態
           await loadNotes(false)
@@ -176,16 +183,23 @@ export default function Home() {
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          console.log('✅ Real-time 訂閱成功')
+          console.log('✅ Real-time 訂閱成功，現在可以接收即時更新')
         } else if (status === 'CHANNEL_ERROR') {
-          console.error('❌ Real-time 訂閱失敗')
+          console.error('❌ Real-time 訂閱失敗:', status)
+        } else if (status === 'TIMED_OUT') {
+          console.warn('⚠️ Real-time 訂閱超時')
+        } else if (status === 'CLOSED') {
+          console.log('🔴 Real-time 訂閱已關閉')
+        } else {
+          console.log('ℹ️ Real-time 訂閱狀態:', status)
         }
       })
 
     return () => {
+      console.log('🔌 取消 Real-time 訂閱')
       supabase.removeChannel(channel)
     }
-  }, [supabase, loadNotes])
+  }, [supabase, authedEmail, loadNotes])
 
   const handleSignOut = async () => {
     if (!supabase) return
