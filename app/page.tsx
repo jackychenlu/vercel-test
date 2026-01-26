@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition, useCallback } from 'react'
+import { useEffect, useMemo, useState, useTransition, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { getNotes, createNote, deleteNote, ensureProfile } from './actions/notes'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
@@ -37,9 +37,11 @@ export default function Home() {
     }
   }, [])
 
+  // 使用 useRef 跟踪是否已加载，避免页面切换时重复请求
+  const hasLoadedRef = useRef(false)
+
   useEffect(() => {
     let mounted = true
-    let hasLoaded = false
     let isLoading = false
 
     if (!supabase) {
@@ -48,7 +50,41 @@ export default function Home() {
       return
     }
 
-    // 監聽 auth 狀態變化（初始加載時也會觸發）
+    // 初始檢查 session（只在沒有加載過時才加載）
+    const initialCheck = async () => {
+      const { data } = await supabase.auth.getSession()
+      if (!mounted) return
+
+      const email = data.session?.user.email ?? null
+      setAuthedEmail(email)
+
+      if (data.session) {
+        // 如果已經加載過，不重新加載（依賴 Real-time 更新）
+        if (!hasLoadedRef.current) {
+          setLoading(true)
+          try {
+            await ensureProfile()
+            await loadNotes(true)
+            hasLoadedRef.current = true
+          } finally {
+            setLoading(false)
+          }
+        } else {
+          // 已有數據，只確保 profile 存在（背景執行，不顯示 loading）
+          ensureProfile().catch(console.error)
+        }
+      } else {
+        router.push('/login')
+        setNotes([])
+        setLoading(false)
+        hasLoadedRef.current = false
+      }
+    }
+
+    // 執行初始檢查
+    initialCheck()
+
+    // 監聽 auth 狀態變化（只在真正需要時才重新加載）
     const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
 
@@ -59,29 +95,26 @@ export default function Home() {
       setAuthedEmail(email)
 
       if (session) {
-        isLoading = true
-        const shouldShowLoading = !hasLoaded || event === 'SIGNED_IN'
-        
-        if (shouldShowLoading) {
+        // 只在登入時才重新加載，其他情況（如頁面切換）依賴 Real-time 更新
+        if (event === 'SIGNED_IN') {
+          isLoading = true
           setLoading(true)
-        }
-        
-        try {
-          await ensureProfile()
-          await loadNotes(shouldShowLoading)
-        } finally {
-          if (shouldShowLoading) {
+          try {
+            await ensureProfile()
+            await loadNotes(true)
+            hasLoadedRef.current = true
+          } finally {
             setLoading(false)
+            isLoading = false
           }
-          isLoading = false
-          hasLoaded = true
         }
+        // 其他事件（如 TOKEN_REFRESHED）不重新加載，依賴 Real-time
       } else {
         // 登出時重定向到登入頁
         router.push('/login')
         setNotes([])
         setLoading(false)
-        hasLoaded = false
+        hasLoadedRef.current = false
         isLoading = false
       }
     })
@@ -105,12 +138,19 @@ export default function Home() {
           schema: 'public',
           table: 'notes',
         },
-        async () => {
+        async (payload) => {
           // 背景更新，不顯示 loading 狀態
+          // Real-time 會自動推送變化，這裡只需要更新本地狀態
           await loadNotes(false)
         }
       )
-      .subscribe()
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          console.log('✅ Real-time 訂閱成功')
+        } else if (status === 'CHANNEL_ERROR') {
+          console.error('❌ Real-time 訂閱失敗')
+        }
+      })
 
     return () => {
       supabase.removeChannel(channel)
