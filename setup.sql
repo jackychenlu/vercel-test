@@ -1,0 +1,114 @@
+-- ============================================
+-- 完整的 Supabase 資料庫設定 SQL
+-- 在 Supabase 後台的 SQL Editor 執行此腳本
+-- ============================================
+
+-- ============================================
+-- 1. 創建 profiles 表（存儲用戶信息）
+-- ============================================
+create table if not exists public.profiles (
+  id uuid references auth.users(id) on delete cascade primary key,
+  email text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ============================================
+-- 2. 啟用 profiles 表的 RLS
+-- ============================================
+alter table public.profiles enable row level security;
+
+-- ============================================
+-- 3. 創建 profiles 表的 RLS 策略
+-- ============================================
+
+-- 3.1 所有已登入用戶可以查看所有 profile（用於顯示留言作者）
+drop policy if exists "Users can view all profiles" on public.profiles;
+create policy "Users can view all profiles"
+  on public.profiles for select
+  to authenticated
+  using (true);
+
+-- 3.2 用戶可以更新自己的 profile
+drop policy if exists "Users can update own profile" on public.profiles;
+create policy "Users can update own profile"
+  on public.profiles for update
+  using (auth.uid() = id);
+
+-- 3.3 允許插入（觸發器使用 security definer，會繞過 RLS）
+drop policy if exists "Enable insert for authenticated users" on public.profiles;
+create policy "Enable insert for authenticated users"
+  on public.profiles for insert
+  with check (auth.uid() = id);
+
+-- ============================================
+-- 4. 創建 notes 表
+-- ============================================
+create table if not exists public.notes (
+  id uuid default gen_random_uuid() primary key,
+  content text not null,
+  created_at timestamptz default now(),
+  user_id uuid references auth.users(id) on delete cascade not null
+);
+
+-- ============================================
+-- 5. 啟用 notes 表的 RLS
+-- ============================================
+alter table public.notes enable row level security;
+
+-- ============================================
+-- 6. 創建 notes 表的 RLS 策略
+-- ============================================
+
+-- 6.1 所有已登入用戶可以查看所有留言（公開留言板）
+drop policy if exists "Users can view all notes" on public.notes;
+create policy "Users can view all notes"
+  on public.notes for select
+  to authenticated
+  using (true);
+
+-- 6.2 用戶只能創建自己的留言
+drop policy if exists "Users can create own notes" on public.notes;
+create policy "Users can create own notes"
+  on public.notes for insert
+  with check (auth.uid() = user_id);
+
+-- 6.3 用戶只能刪除自己的留言
+drop policy if exists "Users can delete own notes" on public.notes;
+create policy "Users can delete own notes"
+  on public.notes for delete
+  using (auth.uid() = user_id);
+
+-- ============================================
+-- 7. 創建觸發器函數（自動創建用戶 profile）
+-- ============================================
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, email)
+  values (new.id, new.email)
+  on conflict (id) do update
+  set email = excluded.email;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+-- ============================================
+-- 8. 創建觸發器（監聽 auth.users 表的插入事件）
+-- ============================================
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- ============================================
+-- 完成！
+-- ============================================
+-- 現在當用戶通過第三方登入（如 Google）註冊時，
+-- 會自動創建對應的 profile。
+-- 
+-- 表關係：
+-- - profiles.id = auth.users.id（主鍵）
+-- - notes.user_id = auth.users.id
+-- - 通過 notes.user_id = profiles.id 可以 JOIN 獲取 profiles.email
+-- ============================================

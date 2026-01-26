@@ -37,13 +37,91 @@ npm install
 在 Supabase 後台的 **SQL Editor** 執行以下 SQL：
 
 ```sql
-create table notes (
+-- 1. 創建 profiles 表（存儲用戶信息）
+create table public.profiles (
+  id uuid references auth.users(id) on delete cascade primary key,
+  email text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- 2. 啟用 profiles 表的 RLS
+alter table public.profiles enable row level security;
+
+-- 3. 創建 profiles 表的 RLS 策略：所有已登入用戶可以查看所有 profile（用於顯示留言作者）
+create policy "Users can view all profiles"
+  on public.profiles for select
+  to authenticated
+  using (true);
+
+-- 4. 創建 profiles 表的 RLS 策略：用戶可以更新自己的 profile
+create policy "Users can update own profile"
+  on public.profiles for update
+  using (auth.uid() = id);
+
+-- 5. 創建 profiles 表的 RLS 策略：允許插入（觸發器使用 security definer，會繞過 RLS）
+-- 注意：觸發器函數使用 security definer，所以不需要特殊的插入策略
+-- 但為了安全，我們仍然限制只能插入自己的 profile
+create policy "Enable insert for authenticated users"
+  on public.profiles for insert
+  with check (auth.uid() = id);
+
+-- 6. 創建 notes 表
+create table public.notes (
   id uuid default gen_random_uuid() primary key,
   content text not null,
   created_at timestamptz default now(),
-  user_id uuid default auth.uid() -- 關聯使用者 ID
+  user_id uuid references auth.users(id) on delete cascade not null
 );
+
+-- 7. 啟用 notes 表的 RLS
+alter table public.notes enable row level security;
+
+-- 8. 創建 notes 表的 RLS 策略：所有已登入用戶可以查看所有留言（公開留言板）
+create policy "Users can view all notes"
+  on public.notes for select
+  to authenticated
+  using (true);
+
+-- 9. 創建 notes 表的 RLS 策略：用戶只能創建自己的留言
+create policy "Users can create own notes"
+  on public.notes for insert
+  with check (auth.uid() = user_id);
+
+-- 10. 創建 notes 表的 RLS 策略：用戶只能刪除自己的留言
+create policy "Users can delete own notes"
+  on public.notes for delete
+  using (auth.uid() = user_id);
 ```
+
+#### 2.2.1 創建觸發器（自動創建用戶 profile）
+
+當用戶通過第三方登入（如 Google）註冊時，自動創建對應的 profile：
+
+```sql
+-- 創建函數：當新用戶註冊時自動創建 profile
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, email)
+  values (new.id, new.email)
+  on conflict (id) do update
+  set email = excluded.email;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+-- 創建觸發器：監聽 auth.users 表的插入事件
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+```
+
+**重要說明**：
+- `profiles.id` 關聯 `auth.users(id)`，作為主鍵
+- `notes.user_id` 關聯 `auth.users(id)`
+- 通過 `notes.user_id = profiles.id` 可以 JOIN 獲取 `profiles.email`
+- 觸發器會在用戶註冊時自動創建對應的 profile
 
 #### 2.3 取得 API 金鑰
 
@@ -145,30 +223,25 @@ git push -u origin main
 
 ## 🔒 安全說明
 
-### 1) 啟用 RLS（強烈建議）
+### 1) RLS 策略說明
 
-在 Supabase 的 SQL Editor 執行：
+**注意**：本專案的 RLS 策略已在上面的「2.2 建立資料表」中設定完成。
+
+**當前設定**：
+- ✅ **查看留言**：所有已登入用戶可以查看所有留言（公開留言板）
+- ✅ **創建留言**：用戶只能創建自己的留言
+- ✅ **刪除留言**：用戶只能刪除自己的留言
+- ✅ **查看 Profile**：所有已登入用戶可以查看所有 profile（用於顯示留言作者）
+
+**如果您想要改為私密留言板（只顯示自己的留言）**，可以修改策略：
 
 ```sql
-alter table public.notes enable row level security;
-
-create policy "notes_select_own"
-on public.notes
-for select
-to authenticated
-using (user_id = auth.uid());
-
-create policy "notes_insert_own"
-on public.notes
-for insert
-to authenticated
-with check (user_id = auth.uid());
-
-create policy "notes_delete_own"
-on public.notes
-for delete
-to authenticated
-using (user_id = auth.uid());
+-- 修改為只查看自己的留言
+drop policy if exists "Users can view all notes" on public.notes;
+create policy "Users can view own notes"
+  on public.notes for select
+  to authenticated
+  using (auth.uid() = user_id);
 ```
 
 ### 2) Auth 設定提醒（**重要：避免 `requested path is invalid` 錯誤**）

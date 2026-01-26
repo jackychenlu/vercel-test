@@ -155,18 +155,20 @@ export default function Home() {
 
   return (
     <main className="container">
+      {/* 右上角账号信息 */}
+      {authedEmail && (
+        <div className="user-info">
+          <span className="user-email">{authedEmail}</span>
+          <button onClick={handleSignOut} className="button secondary">
+            登出
+          </button>
+        </div>
+      )}
+
       <div className="card">
         <div className="header">
           <h1>💭 個人私密心情留言板</h1>
           <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
-          {authedEmail && (
-            <div className="auth-info">
-              已登入：<b>{authedEmail}</b>
-              <button onClick={handleSignOut} className="button secondary">
-                登出
-              </button>
-            </div>
-          )}
         </div>
 
         {/* 輸入表單 */}
@@ -235,6 +237,28 @@ export default function Home() {
         .container {
           max-width: 800px;
           margin: 0 auto;
+          position: relative;
+        }
+
+        .user-info {
+          position: fixed;
+          top: 1rem;
+          right: 1rem;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          padding: 0.5rem 1rem;
+          background: white;
+          border: 1px solid #e6e8ff;
+          border-radius: 8px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+          z-index: 1000;
+        }
+
+        .user-email {
+          font-size: 0.875rem;
+          color: #333;
+          font-weight: 500;
         }
 
         .card {
@@ -258,18 +282,6 @@ export default function Home() {
 
         .header {
           margin-bottom: 2rem;
-        }
-
-        .auth-info {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-top: 1rem;
-          padding: 0.75rem 1rem;
-          background: #f6f7ff;
-          border: 1px solid #e6e8ff;
-          border-radius: 8px;
-          color: #333;
         }
 
         .form {
@@ -314,7 +326,9 @@ export default function Home() {
         .button.secondary {
           width: auto;
           margin-top: 0;
+          padding: 0.5rem 1rem;
           background: #222;
+          font-size: 0.875rem;
         }
 
         .button:hover:not(:disabled) {
@@ -434,14 +448,27 @@ export default function Home() {
             font-size: 1.5rem;
           }
 
-          .auth-info {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 0.75rem;
+          .user-info {
+            position: fixed;
+            top: 0.5rem;
+            right: 0.5rem;
+            left: 0.5rem;
+            flex-direction: row;
+            justify-content: space-between;
+            padding: 0.5rem 0.75rem;
           }
 
-          .auth-info .button.secondary {
-            width: 100%;
+          .user-email {
+            font-size: 0.75rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 150px;
+          }
+
+          .user-info .button.secondary {
+            padding: 0.4rem 0.75rem;
+            font-size: 0.75rem;
           }
 
           .note-footer {
