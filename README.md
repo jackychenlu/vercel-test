@@ -189,6 +189,35 @@ using (user_id = auth.uid());
 - 程式碼中的 `emailRedirectTo` 會自動指向 `/auth/callback`，但前提是 **Redirect URLs 必須包含該路徑**
 - 建議在 Vercel 環境變數設定 `NEXT_PUBLIC_SITE_URL=https://你的專案.vercel.app`，確保回跳網址正確
 
+### 3) Google OAuth 設定（**推薦：一鍵登入，免收驗證信**）
+
+本專案支援 Google OAuth 登入，設定步驟：
+
+#### 3.1 在 Google Cloud Console 建立 OAuth 憑證
+
+1. 前往 [Google Cloud Console](https://console.cloud.google.com/)
+2. 建立新專案或選擇現有專案
+3. 啟用 **Google+ API**（或 **Google Identity Services**）
+4. 進入 **憑證** → **建立憑證** → **OAuth 2.0 用戶端 ID**
+5. 應用程式類型選擇 **網頁應用程式**
+6. **已授權的重新導向 URI** 加入：
+   - `https://你的 Supabase 專案 ID.supabase.co/auth/v1/callback`
+   - 例如：`https://tkrsenqqptcbijjfiiah.supabase.co/auth/v1/callback`
+7. 複製 **用戶端 ID** 和 **用戶端密鑰**
+
+#### 3.2 在 Supabase 設定 Google Provider
+
+1. 進入 Supabase 後台 → **Authentication > Providers**
+2. 找到 **Google**，點擊啟用
+3. 填入：
+   - **Client ID**：從 Google Cloud Console 複製的用戶端 ID
+   - **Client Secret**：從 Google Cloud Console 複製的用戶端密鑰
+4. 儲存
+
+完成後，使用者就可以點擊「🔵 使用 Google 登入」按鈕，一鍵完成登入，不需要收驗證信！
+
+**注意**：如果 Google OAuth 設定失敗，使用者仍可使用 Email OTP 登入（備選方案）。
+
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
 ## 🎯 下一步擴充
