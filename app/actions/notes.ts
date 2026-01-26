@@ -7,6 +7,7 @@ export interface Note {
   content: string
   created_at: string
   user_id: string | null
+  user_email: string | null
 }
 
 /**
@@ -16,6 +17,10 @@ export async function getNotes(): Promise<Note[]> {
   try {
     const supabase = await createSupabaseServerClient()
     if (!supabase) return []
+
+    // 獲取當前用戶信息
+    const { data: { user } } = await supabase.auth.getUser()
+    const currentUserEmail = user?.email ?? null
 
     const { data, error } = await supabase
       .from('notes')
@@ -27,7 +32,11 @@ export async function getNotes(): Promise<Note[]> {
       return []
     }
 
-    return data || []
+    // 為每條留言添加用戶郵箱（如果 user_id 匹配當前用戶，使用當前用戶郵箱）
+    return (data || []).map((note) => ({
+      ...note,
+      user_email: note.user_id === user?.id ? currentUserEmail : null,
+    }))
   } catch (error) {
     console.error('取得留言例外:', error)
     return []
@@ -46,11 +55,18 @@ export async function createNote(content: string): Promise<{ success: boolean; e
     const supabase = await createSupabaseServerClient()
     if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
 
+    // 獲取當前用戶信息
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, error: '請先登入' }
+    }
+
     const { error } = await supabase
       .from('notes')
       .insert([
         {
           content: content.trim(),
+          user_id: user.id,
         },
       ])
 

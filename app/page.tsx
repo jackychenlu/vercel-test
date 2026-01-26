@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { getNotes, createNote, deleteNote, type Note } from './actions/notes'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 
 export default function Home() {
+  const router = useRouter()
   const supabase = useMemo(() => createSupabaseBrowserClient(), [])
   const [notes, setNotes] = useState<Note[]>([])
   const [content, setContent] = useState('')
@@ -12,7 +14,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
-  const [authBusy, setAuthBusy] = useState(false)
 
   // 載入留言列表
   const loadNotes = async () => {
@@ -51,6 +52,8 @@ export default function Home() {
       if (data.session) {
         await loadNotes()
       } else {
+        // 未登入則重定向到登入頁
+        router.push('/login')
         setNotes([])
         setLoading(false)
       }
@@ -74,6 +77,8 @@ export default function Home() {
       } else if (session) {
         await loadNotes()
       } else {
+        // 登出時重定向到登入頁
+        router.push('/login')
         setNotes([])
         setLoading(false)
       }
@@ -94,42 +99,15 @@ export default function Home() {
       mounted = false
       sub.subscription.unsubscribe()
     }
-  }, [supabase])
-
-  const handleGoogleSignIn = async () => {
-    if (!supabase) {
-      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
-      return
-    }
-
-    setAuthBusy(true)
-    setError(null)
-    try {
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL ??
-        (typeof window !== 'undefined' ? window.location.origin : undefined)
-
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: siteUrl ? `${siteUrl}/auth/callback` : undefined,
-        },
-      })
-      if (error) throw error
-      // 注意：signInWithOAuth 會自動導向到 Google，所以這裡不會繼續執行
-    } catch (err: any) {
-      setError(err?.message ?? 'Google 登入失敗')
-      setAuthBusy(false)
-    }
-  }
+  }, [supabase, router])
 
   const handleSignOut = async () => {
     if (!supabase) return
-    setAuthBusy(true)
     try {
       await supabase.auth.signOut()
-    } finally {
-      setAuthBusy(false)
+      router.push('/login')
+    } catch (err: any) {
+      setError(err?.message ?? '登出失敗')
     }
   }
 
@@ -178,28 +156,14 @@ export default function Home() {
   return (
     <main className="container">
       <div className="card">
-        <h1>💭 個人私密心情留言板</h1>
-        <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
-
-        {/* 登入區 */}
-        <div className="auth">
-          {authedEmail ? (
-            <div className="auth-row">
-              <div className="auth-info">
-                已登入：<b>{authedEmail}</b>
-              </div>
-              <button onClick={handleSignOut} className="button secondary" disabled={authBusy}>
-                {authBusy ? '處理中...' : '登出'}
-              </button>
-            </div>
-          ) : (
-            <div className="auth-options">
-              <button
-                onClick={handleGoogleSignIn}
-                className="button google-button"
-                disabled={authBusy || !supabase}
-              >
-                {authBusy ? '處理中...' : '🔵 使用 Google 登入'}
+        <div className="header">
+          <h1>💭 個人私密心情留言板</h1>
+          <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
+          {authedEmail && (
+            <div className="auth-info">
+              已登入：<b>{authedEmail}</b>
+              <button onClick={handleSignOut} className="button secondary">
+                登出
               </button>
             </div>
           )}
@@ -213,18 +177,15 @@ export default function Home() {
             placeholder="寫下你的心情…"
             className="textarea"
             rows={4}
-            disabled={isPending || !authedEmail}
+            disabled={isPending}
           />
           <button
             type="submit"
-            disabled={isPending || !content.trim() || !authedEmail}
+            disabled={isPending || !content.trim()}
             className="button"
           >
             {isPending ? '儲存中...' : '💾 儲存留言'}
           </button>
-          {!authedEmail && (
-            <div className="hint">請先登入後再新增／讀取留言（配合 Supabase RLS 私密隔離）。</div>
-          )}
         </form>
 
         {/* 錯誤提示 */}
@@ -249,7 +210,12 @@ export default function Home() {
                 <div key={note.id} className="note-card">
                   <div className="note-content">{note.content}</div>
                   <div className="note-footer">
-                    <span className="note-date">{formatDate(note.created_at)}</span>
+                    <div className="note-meta">
+                      {note.user_email && (
+                        <span className="note-author">👤 {note.user_email}</span>
+                      )}
+                      <span className="note-date">{formatDate(note.created_at)}</span>
+                    </div>
                     <button
                       onClick={() => handleDelete(note.id)}
                       disabled={isPending}
@@ -286,59 +252,28 @@ export default function Home() {
 
         .subtitle {
           color: #666;
-          margin-bottom: 2rem;
+          margin-bottom: 1rem;
           font-size: 1rem;
+        }
+
+        .header {
+          margin-bottom: 2rem;
+        }
+
+        .auth-info {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-top: 1rem;
+          padding: 0.75rem 1rem;
+          background: #f6f7ff;
+          border: 1px solid #e6e8ff;
+          border-radius: 8px;
+          color: #333;
         }
 
         .form {
           margin-bottom: 2rem;
-        }
-
-        .auth {
-          margin: 1.25rem 0 1.5rem;
-          padding: 1rem;
-          background: #f6f7ff;
-          border: 1px solid #e6e8ff;
-          border-radius: 12px;
-        }
-
-        .auth-options {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-        }
-
-        .auth-row {
-          display: grid;
-          grid-template-columns: 1fr auto;
-          gap: 0.75rem;
-          align-items: center;
-        }
-
-        .auth-info {
-          color: #333;
-        }
-
-        .google-button {
-          background: white;
-          color: #333;
-          border: 2px solid #e0e0e0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.5rem;
-        }
-
-        .google-button:hover:not(:disabled) {
-          background: #f9f9f9;
-          border-color: #4285f4;
-          box-shadow: 0 2px 8px rgba(66, 133, 244, 0.2);
-        }
-
-        .hint {
-          margin-top: 0.75rem;
-          font-size: 0.9rem;
-          color: #666;
         }
 
         .textarea {
@@ -453,6 +388,18 @@ export default function Home() {
           border-top: 1px solid #e0e0e0;
         }
 
+        .note-meta {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+        }
+
+        .note-author {
+          font-size: 0.875rem;
+          color: #667eea;
+          font-weight: 500;
+        }
+
         .note-date {
           font-size: 0.875rem;
           color: #999;
@@ -487,8 +434,14 @@ export default function Home() {
             font-size: 1.5rem;
           }
 
-          .auth-row {
-            grid-template-columns: 1fr;
+          .auth-info {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.75rem;
+          }
+
+          .auth-info .button.secondary {
+            width: 100%;
           }
 
           .note-footer {
