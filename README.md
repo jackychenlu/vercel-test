@@ -128,7 +128,7 @@ git push -u origin main
 .
 ├── app/
 │   ├── actions/
-│   │   └── notes.ts          # Server Actions（后端逻辑）
+│   │   └── notes.ts          # Server Actions（後端邏輯）
 │   ├── globals.css            # 全局样式
 │   ├── layout.tsx             # 根布局
 │   └── page.tsx               # 主页面（前端 UI）
