@@ -39,65 +39,52 @@ export default function Home() {
 
   useEffect(() => {
     let mounted = true
+    let hasLoaded = false
+    let isLoading = false
 
     if (!supabase) {
-      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
+      setError(ERROR_MESSAGES.SUPABASE_NOT_CONFIGURED)
       setLoading(false)
       return
     }
 
-    const checkSession = async () => {
-      const { data } = await supabase.auth.getSession()
-      if (!mounted) return
-
-      const email = data.session?.user.email ?? null
-      setAuthedEmail(email)
-
-      if (data.session) {
-        await ensureProfile()
-        await loadNotes()
-      } else {
-        router.push('/login')
-        setNotes([])
-        setLoading(false)
-      }
-    }
-
-    // 初始檢查
-    checkSession()
-
-    // 監聽 auth 狀態變化
+    // 監聽 auth 狀態變化（初始加載時也會觸發）
     const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
+
+      // 防止重複請求
+      if (isLoading) return
 
       const email = session?.user.email ?? null
       setAuthedEmail(email)
 
-      if (event === 'SIGNED_IN' && session) {
-        setLoading(true)
-        await ensureProfile()
-        await loadNotes()
-        setLoading(false)
-      } else if (session) {
-        await ensureProfile()
-        await loadNotes()
+      if (session) {
+        isLoading = true
+        const shouldShowLoading = !hasLoaded || event === 'SIGNED_IN'
+        
+        if (shouldShowLoading) {
+          setLoading(true)
+        }
+        
+        try {
+          await ensureProfile()
+          await loadNotes(shouldShowLoading)
+        } finally {
+          if (shouldShowLoading) {
+            setLoading(false)
+          }
+          isLoading = false
+          hasLoaded = true
+        }
       } else {
+        // 登出時重定向到登入頁
         router.push('/login')
         setNotes([])
         setLoading(false)
+        hasLoaded = false
+        isLoading = false
       }
     })
-
-    // 檢查是否從 OAuth callback 導回
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search)
-      if (urlParams.has('code')) {
-        // 等待 cookies 設定完成後再檢查
-        setTimeout(() => {
-          checkSession()
-        }, 500)
-      }
-    }
 
     return () => {
       mounted = false
