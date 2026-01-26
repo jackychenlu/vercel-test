@@ -87,13 +87,15 @@ export default function Home() {
 
     setAuthBusy(true)
     try {
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL ??
+        (typeof window !== 'undefined' ? window.location.origin : undefined)
+
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmed,
         options: {
           // 若你在 Supabase Auth 設定了 Site URL/Redirect URL，這邊可省略
-          emailRedirectTo:
-            process.env.NEXT_PUBLIC_SITE_URL ??
-            (typeof window !== 'undefined' ? window.location.origin : undefined),
+          emailRedirectTo: siteUrl ? `${siteUrl}/auth/callback` : undefined,
         },
       })
       if (error) throw error

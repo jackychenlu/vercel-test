@@ -179,6 +179,15 @@ using (user_id = auth.uid());
     - `https://你的專案.vercel.app`
 - 若你發現驗證信一直導回 local，幾乎都是 **Site URL / Redirect URLs** 沒改到上線網址造成的（也可搭配 `.env.local` 的 `NEXT_PUBLIC_SITE_URL` 控制回跳）。
 
+本專案使用 Email OTP（魔法連結）登入，回跳路徑是：
+
+- `/auth/callback`
+
+請務必把以下也加入 Supabase 的 **Redirect URLs**（至少把你的 Vercel 網域加進去）：
+
+- `http://localhost:3000/auth/callback`
+- `https://你的專案.vercel.app/auth/callback`
+
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
 ## 🎯 下一步擴充
