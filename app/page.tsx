@@ -41,11 +41,12 @@ export default function Home() {
 
     const sb = supabase
 
-    const init = async () => {
+    const checkSession = async () => {
       const { data } = await sb.auth.getSession()
       if (!mounted) return
 
-      setAuthedEmail(data.session?.user.email ?? null)
+      const email = data.session?.user.email ?? null
+      setAuthedEmail(email)
 
       // 有登入才讀取（配合 RLS）
       if (data.session) {
@@ -56,17 +57,40 @@ export default function Home() {
       }
     }
 
-    const { data: sub } = sb.auth.onAuthStateChange(async (_event, session) => {
+    // 初始檢查
+    checkSession()
+
+    // 監聽 auth 狀態變化
+    const { data: sub } = sb.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return
-      setAuthedEmail(session?.user.email ?? null)
-      if (session) {
+      
+      const email = session?.user.email ?? null
+      setAuthedEmail(email)
+      
+      // 登入成功時，確保 loading 狀態正確並載入留言
+      if (event === 'SIGNED_IN' && session) {
+        setLoading(true)
+        await loadNotes()
+        setLoading(false)
+      } else if (session) {
         await loadNotes()
       } else {
         setNotes([])
+        setLoading(false)
       }
     })
 
-    init()
+    // 檢查是否從 callback 導回（URL 可能有 code 參數）
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search)
+      if (urlParams.has('code')) {
+        // 從 OAuth callback 導回，等待一下讓 cookies 設定完成後再檢查
+        setTimeout(() => {
+          checkSession()
+        }, 500)
+      }
+    }
+
     return () => {
       mounted = false
       sub.subscription.unsubscribe()
