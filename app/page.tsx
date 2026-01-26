@@ -15,7 +15,7 @@ export default function Home() {
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
   const [authBusy, setAuthBusy] = useState(false)
 
-  // 加载留言列表
+  // 載入留言列表
   const loadNotes = async () => {
     try {
       setLoading(true)
@@ -23,7 +23,7 @@ export default function Home() {
       setNotes(data)
       setError(null)
     } catch (err) {
-      setError('加载留言失败，请检查网络连接和 Supabase 配置')
+      setError('載入留言失敗，請檢查網路連線與 Supabase 設定')
       console.error(err)
     } finally {
       setLoading(false)
@@ -34,7 +34,7 @@ export default function Home() {
     let mounted = true
 
     if (!supabase) {
-      setError('未配置 Supabase 环境变量：请建立 .env.local 并填入 URL / Anon Key')
+      setError('尚未設定 Supabase 環境變數：請建立 `.env.local` 並填入 URL / Anon Key')
       setLoading(false)
       return
     }
@@ -99,7 +99,7 @@ export default function Home() {
       if (error) throw error
       setError('✅ 已寄出登入連結到你的信箱（可能在垃圾信）')
     } catch (err: any) {
-      setError(err?.message ?? '发送登录邮件失败')
+      setError(err?.message ?? '寄送登入郵件失敗')
     } finally {
       setAuthBusy(false)
     }
@@ -115,7 +115,7 @@ export default function Home() {
     }
   }
 
-  // 保存留言
+  // 儲存留言
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!content.trim()) return
@@ -124,23 +124,23 @@ export default function Home() {
       const result = await createNote(content)
       if (result.success) {
         setContent('')
-        await loadNotes() // 重新加载列表
+        await loadNotes() // 重新載入列表
       } else {
-        setError(result.error || '保存失败')
+        setError(result.error || '儲存失敗')
       }
     })
   }
 
-  // 删除留言
+  // 刪除留言
   const handleDelete = async (id: string) => {
-    if (!confirm('确定要删除这条留言吗？')) return
+    if (!confirm('確定要刪除這則留言嗎？')) return
 
     startTransition(async () => {
       const result = await deleteNote(id)
       if (result.success) {
-        await loadNotes() // 重新加载列表
+        await loadNotes() // 重新載入列表
       } else {
-        setError(result.error || '删除失败')
+        setError(result.error || '刪除失敗')
       }
     })
   }
@@ -160,8 +160,8 @@ export default function Home() {
   return (
     <main className="container">
       <div className="card">
-        <h1>💭 个人私密心情留言板</h1>
-        <p className="subtitle">记录你的心情，只属于你的私密空间</p>
+        <h1>💭 個人私密心情留言板</h1>
+        <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
 
         {/* 登入區 */}
         <div className="auth">
@@ -171,7 +171,7 @@ export default function Home() {
                 已登入：<b>{authedEmail}</b>
               </div>
               <button onClick={handleSignOut} className="button secondary" disabled={authBusy}>
-                {authBusy ? '处理中...' : '登出'}
+                {authBusy ? '處理中...' : '登出'}
               </button>
             </div>
           ) : (
@@ -180,24 +180,24 @@ export default function Home() {
                 className="input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="输入 Email 以接收登入连结"
+                placeholder="輸入 Email 以接收登入連結"
                 type="email"
                 autoComplete="email"
                 disabled={authBusy || !supabase}
               />
               <button className="button" disabled={authBusy || !email.trim()}>
-                {authBusy ? '发送中...' : '📩 发送登入连结'}
+                {authBusy ? '寄送中...' : '📩 寄送登入連結'}
               </button>
             </form>
           )}
         </div>
 
-        {/* 输入表单 */}
+        {/* 輸入表單 */}
         <form onSubmit={handleSubmit} className="form">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="写下你的心情..."
+            placeholder="寫下你的心情…"
             className="textarea"
             rows={4}
             disabled={isPending || !authedEmail}
@@ -207,14 +207,14 @@ export default function Home() {
             disabled={isPending || !content.trim() || !authedEmail}
             className="button"
           >
-            {isPending ? '保存中...' : '💾 保存留言'}
+            {isPending ? '儲存中...' : '💾 儲存留言'}
           </button>
           {!authedEmail && (
-            <div className="hint">请先登入后再新增/读取留言（配合 Supabase RLS 私密隔离）。</div>
+            <div className="hint">請先登入後再新增／讀取留言（配合 Supabase RLS 私密隔離）。</div>
           )}
         </form>
 
-        {/* 错误提示 */}
+        {/* 錯誤提示 */}
         {error && (
           <div className="error-message">
             ⚠️ {error}
@@ -225,10 +225,10 @@ export default function Home() {
         <div className="notes-section">
           <h2>我的留言 ({notes.length})</h2>
           {loading ? (
-            <div className="loading">加载中...</div>
+            <div className="loading">載入中...</div>
           ) : notes.length === 0 ? (
             <div className="empty-state">
-              <p>还没有留言，写下第一条心情吧！</p>
+              <p>還沒有留言，寫下第一則心情吧！</p>
             </div>
           ) : (
             <div className="notes-list">
@@ -242,7 +242,7 @@ export default function Home() {
                       disabled={isPending}
                       className="delete-button"
                     >
-                      🗑️ 删除
+                      🗑️ 刪除
                     </button>
                   </div>
                 </div>

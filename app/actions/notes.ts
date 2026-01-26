@@ -10,7 +10,7 @@ export interface Note {
 }
 
 /**
- * 获取当前用户的所有留言
+ * 取得目前使用者的所有留言
  */
 export async function getNotes(): Promise<Note[]> {
   try {
@@ -23,28 +23,28 @@ export async function getNotes(): Promise<Note[]> {
       .order('created_at', { ascending: false })
 
     if (error) {
-      console.error('获取留言失败:', error)
+      console.error('取得留言失敗:', error)
       return []
     }
 
     return data || []
   } catch (error) {
-    console.error('获取留言异常:', error)
+    console.error('取得留言例外:', error)
     return []
   }
 }
 
 /**
- * 创建新留言
+ * 建立新留言
  */
 export async function createNote(content: string): Promise<{ success: boolean; error?: string }> {
   try {
     if (!content || content.trim().length === 0) {
-      return { success: false, error: '留言内容不能为空' }
+      return { success: false, error: '留言內容不能為空' }
     }
 
     const supabase = await createSupabaseServerClient()
-    if (!supabase) return { success: false, error: '未配置 Supabase 环境变量' }
+    if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
 
     const { error } = await supabase
       .from('notes')
@@ -55,24 +55,24 @@ export async function createNote(content: string): Promise<{ success: boolean; e
       ])
 
     if (error) {
-      console.error('创建留言失败:', error)
+      console.error('建立留言失敗:', error)
       return { success: false, error: error.message }
     }
 
     return { success: true }
   } catch (error) {
-    console.error('创建留言异常:', error)
-    return { success: false, error: '创建留言时发生错误' }
+    console.error('建立留言例外:', error)
+    return { success: false, error: '建立留言時發生錯誤' }
   }
 }
 
 /**
- * 删除留言
+ * 刪除留言
  */
 export async function deleteNote(id: string): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = await createSupabaseServerClient()
-    if (!supabase) return { success: false, error: '未配置 Supabase 环境变量' }
+    if (!supabase) return { success: false, error: '尚未設定 Supabase 環境變數' }
 
     const { error } = await supabase
       .from('notes')
@@ -80,13 +80,13 @@ export async function deleteNote(id: string): Promise<{ success: boolean; error?
       .eq('id', id)
 
     if (error) {
-      console.error('删除留言失败:', error)
+      console.error('刪除留言失敗:', error)
       return { success: false, error: error.message }
     }
 
     return { success: true }
   } catch (error) {
-    console.error('删除留言异常:', error)
-    return { success: false, error: '删除留言时发生错误' }
+    console.error('刪除留言例外:', error)
+    return { success: false, error: '刪除留言時發生錯誤' }
   }
 }
