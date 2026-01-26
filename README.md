@@ -205,18 +205,30 @@ using (user_id = auth.uid());
    - 例如：`https://tkrsenqqptcbijjfiiah.supabase.co/auth/v1/callback`
 7. 複製 **用戶端 ID** 和 **用戶端密鑰**
 
-#### 3.2 在 Supabase 設定 Google Provider
+#### 3.2 在 Supabase 設定 Google Provider（**重要：必須完成此步驟**）
+
+**⚠️ 如果看到錯誤 `"Unsupported provider: provider is not enabled"`，表示 Google Provider 還沒啟用！**
 
 1. 進入 Supabase 後台 → **Authentication > Providers**
-2. 找到 **Google**，點擊啟用
-3. 填入：
-   - **Client ID**：從 Google Cloud Console 複製的用戶端 ID
-   - **Client Secret**：從 Google Cloud Console 複製的用戶端密鑰
-4. 儲存
+2. 在 Provider 清單中找到 **Google**（應該會看到一個開關或「Enable」按鈕）
+3. **點擊啟用 Google Provider**（開關切換到 ON，或點擊「Enable」）
+4. 填入以下資訊：
+   - **Client ID (for OAuth)**：從 Google Cloud Console 複製的用戶端 ID
+   - **Client Secret (for OAuth)**：從 Google Cloud Console 複製的用戶端密鑰
+5. **點擊「Save」或「儲存」按鈕**
+6. 確認 Google Provider 的狀態顯示為「Enabled」或「已啟用」
+
+**檢查清單**：
+- [ ] Google Cloud Console 已建立 OAuth 憑證
+- [ ] 已將 Supabase callback URL 加入 Google 的「已授權的重新導向 URI」
+- [ ] Supabase 後台的 Google Provider 已啟用（開關是 ON）
+- [ ] Client ID 和 Client Secret 已正確填入並儲存
 
 完成後，使用者就可以點擊「🔵 使用 Google 登入」按鈕，一鍵完成登入，不需要收驗證信！
 
-**注意**：如果 Google OAuth 設定失敗，使用者仍可使用 Email OTP 登入（備選方案）。
+**注意**：
+- 如果 Google OAuth 設定失敗，使用者仍可使用 Email OTP 登入（備選方案）
+- 如果設定完成後仍出現錯誤，請確認 Google Cloud Console 的「已授權的重新導向 URI」是否正確
 
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
