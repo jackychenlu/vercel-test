@@ -91,7 +91,9 @@ export default function Home() {
         email: trimmed,
         options: {
           // 若你在 Supabase Auth 設定了 Site URL/Redirect URL，這邊可省略
-          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+          emailRedirectTo:
+            process.env.NEXT_PUBLIC_SITE_URL ??
+            (typeof window !== 'undefined' ? window.location.origin : undefined),
         },
       })
       if (error) throw error

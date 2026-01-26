@@ -59,6 +59,7 @@ create table notes (
 ```env
 NEXT_PUBLIC_SUPABASE_URL=你的Supabase项目URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY=你的Supabase匿名密钥
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
 **重要**：请将上面的值替换为你从 Supabase 获取的实际值。
@@ -171,8 +172,12 @@ using (user_id = auth.uid());
 
 ### 2) Auth 設定提醒
 
-- 在 Supabase 後台 **Authentication > URL Configuration** 設定你的 **Site URL**（本機可用 `http://localhost:3000`，上線後改成 Vercel 網址）
-- 若使用 Email OTP，請確認 **Redirect URLs** 允許你的網域
+- 在 Supabase 後台 **Authentication > URL Configuration**：
+  - **Site URL**：請填你「主要使用的網址」（上線後建議填 Vercel 網址）
+  - **Redirect URLs**：請把 **本機** 與 **Vercel** 都加進去，例如：
+    - `http://localhost:3000`
+    - `https://你的專案.vercel.app`
+- 若你發現驗證信一直導回 local，幾乎都是 **Site URL / Redirect URLs** 沒改到上線網址造成的（也可搭配 `.env.local` 的 `NEXT_PUBLIC_SITE_URL` 控制回跳）。
 
 這樣就能保證：**每個使用者只能看到/新增/刪除自己的 notes**。
 
