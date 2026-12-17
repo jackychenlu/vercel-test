@@ -91,3 +91,10 @@ npm run dev
 ## 授權
 
 [MIT](./LICENSE)
+
+## English summary
+
+Mood Board is a full-stack message board built with Next.js 15 (App Router)
+and Supabase. Users sign in with Google, post mood notes via Server Actions,
+and see updates in realtime; Row Level Security restricts deletes to the
+note owner. Deployable to Vercel. MIT licensed.
