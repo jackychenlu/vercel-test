@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: '個人私密心情留言板',
-  description: '記錄你的心情，只屬於你的私密空間',
+  title: '心情留言板',
+  description: '記錄你的心情，和其他登入的人分享',
 }
 
 export default function RootLayout({

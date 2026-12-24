@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { getNotes, createNote, deleteNote, ensureProfile } from './actions/notes'
+import { getNotes, createNote, updateNote, deleteNote, ensureProfile } from './actions/notes'
 import { createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { formatDateTime } from '@/lib/utils'
 import { ERROR_MESSAGES, REAL_TIME_CHANNEL } from '@/lib/constants'
+import { filterNotes } from '@/lib/notes'
 import type { Note } from '@/types'
 
 export default function Home() {
@@ -17,14 +18,28 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [authedEmail, setAuthedEmail] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [onlyMine, setOnlyMine] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; content: string } | null>(null)
+
+  const visibleNotes = useMemo(
+    () => filterNotes(notes, query, onlyMine ? userId : null),
+    [notes, query, onlyMine, userId]
+  )
 
   const loadNotes = useCallback(async (showLoading = true) => {
     try {
       if (showLoading) {
         setLoading(true)
       }
-      const data = await getNotes()
-      setNotes(data)
+      const result = await getNotes()
+      if (result.error) {
+        // 重新整理失敗時保留畫面上已有的留言
+        setError(result.error)
+        return
+      }
+      setNotes(result.notes)
       setError(null)
     } catch (err) {
       setError(ERROR_MESSAGES.NETWORK_ERROR)
@@ -54,6 +69,7 @@ export default function Home() {
 
       const email = data.session?.user.email ?? null
       setAuthedEmail(email)
+      setUserId(data.session?.user.id ?? null)
 
       if (data.session) {
         // 如果已經加載過，不重新加載（依賴 Real-time 更新）
@@ -94,12 +110,14 @@ export default function Home() {
         isInitialAuthEvent = false
         if (session) {
           setAuthedEmail(session.user.email ?? null)
+          setUserId(session.user.id)
         }
         return
       }
 
       const email = session?.user.email ?? null
       setAuthedEmail(email)
+      setUserId(session?.user.id ?? null)
 
       if (session) {
         if (event === 'SIGNED_IN') {
@@ -185,6 +203,7 @@ export default function Home() {
       const result = await createNote(content)
       if (result.success) {
         setContent('')
+        await loadNotes(false)
       } else {
         setError(result.error || ERROR_MESSAGES.SAVE_FAILED)
       }
@@ -196,12 +215,28 @@ export default function Home() {
 
     startTransition(async () => {
       const result = await deleteNote(id)
+      await loadNotes(false)
       if (!result.success) {
         setError(result.error || ERROR_MESSAGES.DELETE_FAILED)
       }
     })
   }
 
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editing?.content.trim()) return
+
+    startTransition(async () => {
+      const result = await updateNote(editing.id, editing.content)
+      if (result.success) {
+        setEditing(null)
+        await loadNotes(false)
+      } else {
+        // 編輯框留著，改好的內容不會不見
+        setError(result.error || ERROR_MESSAGES.UPDATE_FAILED)
+      }
+    })
+  }
 
   return (
     <main className="container">
@@ -217,8 +252,8 @@ export default function Home() {
 
       <div className="card">
         <div className="header">
-          <h1>💭 個人私密心情留言板</h1>
-          <p className="subtitle">記錄你的心情，只屬於你的私密空間</p>
+          <h1>💭 心情留言板</h1>
+          <p className="subtitle">記錄你的心情。所有登入的人都看得到留言和你的 Email，請不要寫私密內容</p>
         </div>
 
         <form onSubmit={handleSubmit} className="form">
@@ -246,18 +281,76 @@ export default function Home() {
         )}
 
         <div className="notes-section">
-          <h2>我的留言 ({notes.length})</h2>
+          <h2>
+            留言 ({visibleNotes.length === notes.length ? notes.length : `${visibleNotes.length} / ${notes.length}`})
+          </h2>
+          {notes.length > 0 && (
+            <div className="filters">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="搜尋內容或作者"
+                aria-label="搜尋留言"
+                className="search"
+              />
+              <label className="only-mine">
+                <input
+                  type="checkbox"
+                  checked={onlyMine}
+                  onChange={(e) => setOnlyMine(e.target.checked)}
+                />
+                只看我的
+              </label>
+            </div>
+          )}
           {loading ? (
             <div className="loading">載入中...</div>
           ) : notes.length === 0 ? (
             <div className="empty-state">
               <p>還沒有留言，寫下第一則心情吧！</p>
             </div>
+          ) : visibleNotes.length === 0 ? (
+            <div className="empty-state">
+              <p>沒有符合條件的留言</p>
+            </div>
           ) : (
             <div className="notes-list">
-              {notes.map((note) => (
+              {visibleNotes.map((note) => (
                 <div key={note.id} className="note-card">
-                  <div className="note-content">{note.content}</div>
+                  {editing?.id === note.id ? (
+                    <form onSubmit={handleUpdate} className="edit-form">
+                      <textarea
+                        value={editing.content}
+                        onChange={(e) => setEditing({ id: note.id, content: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) setEditing(null) }}
+                        aria-label="修改留言"
+                        className="textarea"
+                        rows={3}
+                        autoFocus
+                        disabled={isPending}
+                      />
+                      <div className="note-actions">
+                        <button
+                          type="submit"
+                          disabled={isPending || !editing.content.trim()}
+                          className="edit-button"
+                        >
+                          {isPending ? '儲存中...' : '儲存修改'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          disabled={isPending}
+                          className="edit-button"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="note-content">{note.content}</div>
+                  )}
                   <div className="note-footer">
                     <div className="note-meta">
                       {note.user_email && (
@@ -265,13 +358,24 @@ export default function Home() {
                       )}
                       <span className="note-date">{formatDateTime(note.created_at)}</span>
                     </div>
-                    <button
-                      onClick={() => handleDelete(note.id)}
-                      disabled={isPending}
-                      className="delete-button"
-                    >
-                      🗑️ 刪除
-                    </button>
+                    {userId && note.user_id === userId && editing?.id !== note.id && (
+                      <div className="note-actions">
+                        <button
+                          onClick={() => setEditing({ id: note.id, content: note.content })}
+                          disabled={isPending}
+                          className="edit-button"
+                        >
+                          ✏️ 編輯
+                        </button>
+                        <button
+                          onClick={() => handleDelete(note.id)}
+                          disabled={isPending}
+                          className="delete-button"
+                        >
+                          🗑️ 刪除
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -414,6 +518,68 @@ export default function Home() {
           color: #999;
         }
 
+        .filters {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+          margin-bottom: 1rem;
+        }
+
+        .search {
+          flex: 1;
+          min-width: 0;
+          padding: 0.6rem 0.9rem;
+          border: 2px solid #e0e0e0;
+          border-radius: 8px;
+          font-size: 1rem;
+          font-family: inherit;
+        }
+
+        .search:focus {
+          outline: none;
+          border-color: #667eea;
+        }
+
+        .only-mine {
+          display: flex;
+          align-items: center;
+          gap: 0.4rem;
+          color: #333;
+          white-space: nowrap;
+          cursor: pointer;
+        }
+
+        .edit-form {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+          margin-bottom: 0.75rem;
+        }
+
+        .note-actions {
+          display: flex;
+          gap: 0.5rem;
+        }
+
+        .edit-button {
+          padding: 0.5rem 1rem;
+          background: white;
+          color: #333;
+          border: 1px solid #ccc;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          cursor: pointer;
+        }
+
+        .edit-button:hover:not(:disabled) {
+          border-color: #667eea;
+        }
+
+        .edit-button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
         .notes-list {
           display: flex;
           flex-direction: column;
@@ -487,6 +653,10 @@ export default function Home() {
         }
 
         @media (max-width: 768px) {
+          .container {
+            padding-top: 3.5rem;
+          }
+
           .card {
             padding: 1.5rem;
           }
@@ -524,8 +694,12 @@ export default function Home() {
             gap: 0.5rem;
           }
 
-          .delete-button {
+          .note-footer .note-actions {
             width: 100%;
+          }
+
+          .note-footer .note-actions button {
+            flex: 1;
           }
         }
       `}</style>

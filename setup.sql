@@ -89,7 +89,14 @@ create policy "Users can create own notes"
   on public.notes for insert
   with check (auth.uid() = user_id);
 
--- 6.3 用戶只能刪除自己的留言
+-- 6.3 用戶只能修改自己的留言
+drop policy if exists "Users can update own notes" on public.notes;
+create policy "Users can update own notes"
+  on public.notes for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- 6.4 用戶只能刪除自己的留言
 drop policy if exists "Users can delete own notes" on public.notes;
 create policy "Users can delete own notes"
   on public.notes for delete
@@ -137,7 +144,18 @@ on conflict (id) do nothing;
 -- ============================================
 -- 將 notes 表添加到 supabase_realtime publication
 -- 這樣才能使用 Supabase Real-time 功能監聽表的變化
-alter publication supabase_realtime add table public.notes;
+-- 已經加入過就略過，整份腳本才能重複執行
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+    and schemaname = 'public'
+    and tablename = 'notes'
+  ) then
+    alter publication supabase_realtime add table public.notes;
+  end if;
+end $$;
 
 -- ============================================
 -- 完成！

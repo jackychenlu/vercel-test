@@ -5,9 +5,10 @@
 ## 功能
 
 - Google OAuth 登入（Supabase Auth）
-- 建立與刪除自己的留言（Server Actions）
+- 建立、修改與刪除自己的留言（Server Actions）
+- 搜尋留言內容或作者，或只看自己的留言
 - Supabase Realtime 即時更新留言列表
-- Row Level Security（RLS）控管資料存取：已登入用戶可查看留言，只能刪除自己的留言
+- Row Level Security（RLS）控管資料存取：所有已登入用戶都看得到全部留言與作者 Email，只能修改和刪除自己的留言
 - 響應式版面，支援手機與桌面瀏覽
 
 ## 技術棧
@@ -29,7 +30,7 @@ npm install
 ### 2. 設定 Supabase
 
 1. 在 [Supabase](https://supabase.com) 建立新專案。
-2. 在後台 **SQL Editor** 執行本 repo 的 [`setup.sql`](./setup.sql)，建立 `profiles` / `notes` 資料表、RLS 策略、新用戶 profile 觸發器，並啟用 Realtime。
+2. 在後台 **SQL Editor** 執行本 repo 的 [`setup.sql`](./setup.sql)，建立 `profiles` / `notes` 資料表、RLS 策略、新用戶 profile 觸發器，並啟用 Realtime。腳本可以重複執行；從舊版更新時請再執行一次，才能使用編輯功能。
 3. 在 **Authentication > Providers** 啟用 Google Provider，填入你在 Google Cloud Console 建立的 OAuth Client ID / Secret；Google 端的「已授權的重新導向 URI」需加入 `https://<your-project-ref>.supabase.co/auth/v1/callback`。
 4. 在 **Authentication > URL Configuration** 設定：
    - Site URL：`http://localhost:3000`（本地）或你的正式站網址
