@@ -41,7 +41,7 @@ Next.js + Supabase 的全端範例，可以部署到 Vercel。
 
 | 需要 | 用途 |
 | :-- | :-- |
-| Node.js 18 以上 | 執行網站 |
+| Node.js 20.9 以上 | 執行網站 |
 | [Supabase](https://supabase.com) 專案 | 登入、資料庫和即時更新 |
 | Google Cloud 的 OAuth Client | Google 登入 |
 | [Vercel](https://vercel.com) 或其他可跑 Next.js 的平台 | 只有要上線時才需要 |
@@ -127,6 +127,7 @@ npm run dev
 ├── lib/
 │   ├── supabase/             # Supabase client（browser / server）
 │   ├── constants.ts
+│   ├── notes.ts              # 留言篩選（關鍵字、只看我的）
 │   └── utils.ts
 ├── types/                    # 共用型別
 ├── middleware.ts             # Supabase session refresh
@@ -157,5 +158,5 @@ npm run dev
 
 Mood Board is a full-stack message board built with Next.js 15 (App Router)
 and Supabase. Users sign in with Google, post mood notes via Server Actions,
-and see updates in realtime; Row Level Security restricts deletes to the
-note owner. Deployable to Vercel. MIT licensed.
+and see updates in realtime; Row Level Security restricts edits and
+deletes to the note owner. Deployable to Vercel. MIT licensed.
