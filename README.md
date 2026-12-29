@@ -10,6 +10,8 @@
   <img src="https://img.shields.io/badge/%E6%8E%88%E6%AC%8A-MIT-30363d?style=for-the-badge" alt="授權: MIT">
 </p>
 
+<h3><a href="README.en.md">English</a> | 繁體中文</h3>
+
 用 Google 帳號登入、寫下心情，<b>所有登入的人馬上看得到</b>。<br>
 Next.js + Supabase 的全端範例，可以部署到 Vercel。
 
@@ -153,10 +155,3 @@ npm run dev
 ## 授權 📝
 
 [MIT](./LICENSE)
-
-## English summary
-
-Mood Board is a full-stack message board built with Next.js 15 (App Router)
-and Supabase. Users sign in with Google, post mood notes via Server Actions,
-and see updates in realtime; Row Level Security restricts edits and
-deletes to the note owner. Deployable to Vercel. MIT licensed.
